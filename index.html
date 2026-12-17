@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Árbol de la Vida · Navidad 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- PANTALLA DE ACCESO POR INVITACIÓN (cuando falta o es inválido ?invitado=) -->
+  <div id="gate-screen" class="gate-screen hidden">
+    <div class="gate-card">
+      <div class="gate-icon">🎄</div>
+      <h1>Árbol de la Vida</h1>
+      <p class="gate-sub">Navidad 2026 · Juego por Invitación</p>
+      <p class="gate-msg">
+        Este juego es solo para invitados con enlace personal.<br />
+        Abre el link que te envió Alex para comenzar a jugar.
+      </p>
+      <div class="gate-actions">
+        <button id="btn-gate-ranking" class="btn btn-secondary">🏆 Ver Ranking</button>
+        <button id="btn-gate-admin" class="btn btn-ghost">🔐 Acceso Administrador</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL DEL JUEGO -->
+  <div id="app" class="app hidden">
+    <header class="hud">
+      <div class="hud-left">
+        <span class="player-pill" id="hud-player">👤 Invitado</span>
+        <span class="attempt-pill" id="hud-attempt" title="Número de intento">Intento #1</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-box" title="Personajes reales descubiertos">
+          <span class="stat-label">Descubiertos</span>
+          <span class="stat-value" id="hud-found">0 / 11</span>
+        </div>
+        <div class="stat-box" title="Puntaje actual (+1 nuevo, -0.5 repetido)">
+          <span class="stat-label">Puntos</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="stat-box" title="Tiempo transcurrido">
+          <span class="stat-label">Tiempo</span>
+          <span class="stat-value" id="hud-timer">00:00.0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-ranking" class="icon-btn" title="Ver Ranking">🏆</button>
+        <button id="btn-rules" class="icon-btn" title="Reglas del juego">❓</button>
+        <button id="btn-sound" class="icon-btn" title="Activar/Silenciar sonido">🔊</button>
+        <button id="btn-reset" class="icon-btn" title="Pedir desquite (reiniciar)">🔄</button>
+        <button id="btn-admin" class="icon-btn" title="Panel Administrador">🔐</button>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <!-- Feedback flotante al tocar burbujas -->
+      <div id="feedback-toast" class="feedback-toast" aria-live="polite"></div>
+
+      <!-- Banner de cuenta regresiva de la intro (3 segundos) -->
+      <div id="intro-banner" class="intro-banner hidden" aria-live="polite"></div>
+
+      <!-- Contenedor exacto 4:5 del Árbol de la Vida -->
+      <div class="tree-stage" id="tree-stage">
+        <img
+          src="assets/arbol-base.webp"
+          alt="Árbol de la Vida Navidad 2026"
+          class="tree-bg"
+          draggable="false"
+        />
+        <div id="bubbles-layer" class="bubbles-layer"></div>
+      </div>
+    </main>
+
+    <!-- Botón de pánico "Si viene el jefe" -->
+    <button id="btn-boss" class="boss-btn" title="Camufla la pantalla como Excel por 5 segundos">
+      💼 Si viene el jefe
+    </button>
+  </div>
+
+  <!-- MODAL DE BIENVENIDA Y REGLAS -->
+  <div id="welcome-modal" class="modal-backdrop hidden">
+    <div class="modal-card welcome-card">
+      <div class="modal-badge">🎄 NAVIDAD 2026</div>
+      <h2 id="welcome-title">¡Bienvenido al Árbol de la Vida!</h2>
+      <p class="welcome-intro">
+        Detrás de las <strong>13 burbujas brillantes</strong> del árbol se esconden
+        <strong>11 personajes reales</strong> y <strong>2 colados navideños</strong>
+        (el Viejo Pascuero y un Reno).
+      </p>
+
+      <ul class="rules-list">
+        <li>
+          <span class="rule-ico">👀</span>
+          <span>Al cerrar este mensaje verás las <strong>caras por 3 segundos</strong> antes de que giren y se incorporen al árbol. ¡Aprovéchalos!</span>
+        </li>
+        <li>
+          <span class="rule-ico">👆</span>
+          <span>Toca una burbuja para ver quién está dentro. Al tocar la siguiente, <strong>la anterior se cierra</strong>.</span>
+        </li>
+        <li>
+          <span class="rule-ico">✨</span>
+          <span>Cada personaje real nuevo suma <strong>+1 punto</strong>.</span>
+        </li>
+        <li>
+          <span class="rule-ico">💥</span>
+          <span>Si te equivocas y vuelves a abrir uno que ya viste, pierdes <strong>-0.5 puntos</strong>.</span>
+        </li>
+        <li>
+          <span class="rule-ico">🎅</span>
+          <span>El <strong>Viejo Pascuero</strong> y el <strong>Reno</strong> son colados: la primera vez no suman ni restan, ¡pero si los repites también te quitan <strong>-0.5</strong>!</span>
+        </li>
+        <li>
+          <span class="rule-ico">👶</span>
+          <span><strong>Ojo con la trampa:</strong> en secreto, alguien travieso cambiará de lugar una burbuja durante la partida...</span>
+        </li>
+        <li>
+          <span class="rule-ico">🏆</span>
+          <span>Gana quien logre <strong>más puntos</strong> en el <strong>menor tiempo</strong>. El ranking se mantiene en <strong>secreto</strong> hasta que todos hayan jugado. Puedes pedir <strong>desquite</strong> después (las burbujas se quedan donde estaban, ¡salvo una!).</span>
+        </li>
+      </ul>
+
+      <div class="modal-footer">
+        <button id="btn-start-game" class="btn btn-primary btn-lg">¡Comenzar a jugar!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE VICTORIA -->
+  <div id="win-modal" class="modal-backdrop hidden">
+    <div class="modal-card win-card">
+      <div class="modal-badge">🎉 ¡LO LOGRASTE!</div>
+      <h2>¡Descubriste a todos!</h2>
+      <div class="win-stats">
+        <div class="win-stat">
+          <span class="ws-label">Puntaje final</span>
+          <span class="ws-value" id="win-score">11</span>
+        </div>
+        <div class="win-stat">
+          <span class="ws-label">Tiempo</span>
+          <span class="ws-value" id="win-time">00:00.0</span>
+        </div>
+        <div class="win-stat">
+          <span class="ws-label">Errores</span>
+          <span class="ws-value" id="win-errors">0</span>
+        </div>
+      </div>
+
+      <div id="win-trick-box" class="trick-reveal">
+        👶 <strong>¡Travesura revelada!</strong> El <strong>Bebé del gorro navideño</strong> se cambió de burbuja en secreto durante tu partida.
+      </div>
+
+      <p id="win-save-status" class="save-status"></p>
+
+      <div class="modal-footer modal-footer-row">
+        <button id="btn-win-ranking" class="btn btn-primary">🏆 Ver Ranking</button>
+        <button id="btn-win-rematch" class="btn btn-secondary">🔄 Pedir Desquite</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE RANKING -->
+  <div id="ranking-modal" class="modal-backdrop hidden">
+    <div class="modal-card ranking-card">
+      <div class="modal-header">
+        <h2>🏆 Ranking Navidad 2026</h2>
+        <button class="close-btn" data-close="ranking-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="ranking-hint">Ordenado por mayor puntaje y menor tiempo (mejor intento de cada jugador).</p>
+      <div id="ranking-body" class="ranking-body">
+        <p class="loading-text">Cargando ranking...</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-refresh-ranking" class="btn btn-secondary">↻ Actualizar</button>
+        <button class="btn btn-primary" data-close="ranking-modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE ADMINISTRADOR (alex / lolo) -->
+  <div id="admin-modal" class="modal-backdrop hidden">
+    <div class="modal-card admin-card">
+      <div class="modal-header">
+        <h2>🔐 Panel Administrador</h2>
+        <button class="close-btn" data-close="admin-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <!-- Vista Login -->
+      <form id="admin-login-form" class="admin-login">
+        <p class="admin-hint">Ingresa con tus credenciales de administrador.</p>
+        <label class="field">
+          <span>Usuario</span>
+          <input type="text" id="admin-user" autocomplete="username" placeholder="alex" required />
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input type="password" id="admin-pass" autocomplete="current-password" placeholder="••••" required />
+        </label>
+        <p id="admin-login-error" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary">Entrar</button>
+      </form>
+
+      <!-- Vista Panel Logueado -->
+      <div id="admin-panel" class="admin-panel hidden">
+        <div class="admin-tabs">
+          <button class="tab-btn active" data-tab="invites">🔗 Invitaciones</button>
+          <button class="tab-btn" data-tab="scores">🏆 Gestionar Ranking</button>
+        </div>
+
+        <div id="tab-invites" class="tab-content active">
+          <p class="admin-hint">Copia o comparte el enlace personal de cada invitado:</p>
+          <div id="admin-invites-list" class="invites-list"></div>
+        </div>
+
+        <div id="tab-scores" class="tab-content hidden">
+          <div class="admin-lock-bar">
+            <span id="admin-lock-status" class="admin-lock-status">🔒 Ranking secreto</span>
+            <button id="btn-admin-toggle-lock" class="btn btn-primary btn-sm">🔓 Revelar ahora</button>
+          </div>
+          <div class="admin-scores-bar">
+            <button id="btn-admin-refresh" class="btn btn-secondary btn-sm">↻ Actualizar</button>
+            <button id="btn-admin-reset-all" class="btn btn-danger btn-sm">🗑️ Resetear todo el ranking</button>
+          </div>
+          <div id="admin-scores-list" class="admin-scores-list"></div>
+        </div>
+
+        <div class="admin-footer">
+          <span id="admin-api-badge" class="api-badge"></span>
+          <button id="btn-admin-logout" class="btn btn-ghost btn-sm">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY CAMUFLAJE EXCEL ("SI VIENE EL JEFE" - 5 SEGUNDOS) -->
+  <div id="boss-overlay" class="boss-overlay hidden" aria-hidden="true">
+    <div class="excel-titlebar">
+      <div class="excel-title-left">
+        <span class="excel-icon">X</span>
+        <span>Presupuesto_Operacional_Q4_2026_vFinal.xlsx - Excel</span>
+      </div>
+      <div class="excel-window-btns">
+        <span>—</span><span>▢</span><span>✕</span>
+      </div>
+    </div>
+    <div class="excel-ribbon">
+      <span class="ribbon-tab active">Inicio</span>
+      <span class="ribbon-tab">Insertar</span>
+      <span class="ribbon-tab">Disposición de página</span>
+      <span class="ribbon-tab">Fórmulas</span>
+      <span class="ribbon-tab">Datos</span>
+      <span class="ribbon-tab">Revisar</span>
+      <span class="ribbon-tab">Vista</span>
+    </div>
+    <div class="excel-formulabar">
+      <span class="excel-cell-ref">F12</span>
+      <span class="excel-fx">fx</span>
+      <span class="excel-formula">=SUMA(E2:E11)*1,19-DESV.EST(D2:D11)</span>
+    </div>
+    <div class="excel-grid-wrap">
+      <table class="excel-table">
+        <thead>
+          <tr>
+            <th class="row-num"></th>
+            <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
+          </tr>
+        </thead>
+        <tbody id="excel-tbody"></tbody>
+      </table>
+    </div>
+    <div class="excel-statusbar">
+      <div class="excel-sheets">
+        <span class="sheet-tab active">Resumen Q4</span>
+        <span class="sheet-tab">Flujo Caja</span>
+        <span class="sheet-tab">Proyecciones 2027</span>
+      </div>
+      <div class="excel-status-right">
+        <span>Promedio: $4.285.910</span>
+        <span>Recuento: 11</span>
+        <span id="boss-countdown">Listo · 5s</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

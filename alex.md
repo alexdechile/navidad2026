@@ -1,0 +1,39 @@
+# Árbol de la Vida · Navidad 2026
+
+## Último Realizado
+- **2026-12-17 (Despliegue):** Publicado en producción:
+  - **Frontend (GitHub Pages):** `https://alexdechile.github.io/navidad2026/`
+  - **Backend Ranking (Cloudflare Worker + KV):** `https://navidad2026-api.alex-48c.workers.dev` (KV `RANKING_KV` conectado y `API_URL` configurado en `config.js`).
+- **2026-12-17:** Animación introductoria de 3 segundos y ranking secreto hasta que todos jueguen:
+  - Al cerrar el modal de bienvenida en una partida nueva, aparecen las 13 circunferencias con las caras visibles por 3 segundos (`INTRO_PREVIEW_SECONDS` en `config.js`) con cuenta regresiva; luego giran en 3D (`flipIntoTree`), se incorporan al árbol y recién ahí comienza el cronómetro y se habilitan los toques.
+  - Ranking secreto por defecto (`RANKING_SECRET_UNTIL_ALL_PLAY` + `TOTAL_PLAYERS` en el Worker): mientras falten invitados por terminar, `/api/ranking` no entrega puntajes ni posiciones y el modal muestra solo el progreso (`X de Y`) y quiénes ya jugaron vs pendientes. El Panel Administrador sigue viendo los puntajes reales e incluye botón **🔓 Revelar ahora / 🔒 Volver a ocultar** por si el admin desea destaparlo manualmente.
+- **2026-12-16:** Creación inicial completa del juego web interactivo para GitHub Pages y su backend ligero en Cloudflare Worker + KV:
+  - Extracción exacta píxel a píxel de las 11 caras desde `arbol.webp` (10 personajes `personaje1`–`personaje10` + el `Bebé Travieso` con gorro navideño) y optimización de `arbol solo.jpeg` a `assets/arbol-base.webp`.
+  - Generación de retratos pictóricos para los 2 personajes colados: **Viejo Pascuero** (`viejo-pascuero.webp`) y **Reno Colado** (`reno.webp`).
+  - Implementación de la mecánica: 13 burbujas tocables (se cierra la anterior al abrir la siguiente), `+1` por personaje real nuevo, `-0.5` por repetir, `0` la primera vez en colados (`-0.5` si se repiten), trampa silenciosa del Bebé Travieso a mitad de partida y desquite manteniendo posiciones + 1 cambio nuevo.
+  - Modal de bienvenida con reglas, cronómetro, persistencia local en `localStorage`, ranking en vivo, panel de administrador (`alex` / `lolo`) con generador de links de invitación y botón **💼 Si viene el jefe** (pantalla Excel por 5 segundos con pausa automática del reloj).
+
+## ¿Qué hace esta App?
+Juego web navideño por invitación montado sobre el cuadro del Árbol de la Vida. Cada invitado entra con su enlace personalizado (`?invitado=nombre`), toca las burbujas del árbol intentando descubrir a los 11 personajes reales sin repetir y en el menor tiempo posible, mientras esquiva a 2 personajes inventados (Viejo Pascuero y Reno) y a la travesura secreta del Bebé con gorro navideño que cambia de lugar una burbuja. Incluye modo camuflaje Excel de 5 segundos ("Si viene el jefe"), desquite, ranking compartido y panel administrador.
+
+## Stack Técnico
+- **Frontend (GitHub Pages):** HTML5, CSS3 (mobile-first, sin dependencias ni build) y JavaScript vanilla (`index.html`, `styles.css`, `config.js`, `app.js`). Audio sintético con WebAudio API.
+- **Imágenes:** WebP optimizados en `assets/arbol-base.webp` y `assets/personajes/*.webp`.
+- **Estado por jugador:** `localStorage` en el navegador de cada invitado.
+- **Ranking compartido + Admin:** Cloudflare Worker (`worker/src/index.js`) + Cloudflare KV (`RANKING_KV`). Si `API_URL` en `config.js` está vacío, funciona automáticamente en modo local con `localStorage`.
+
+## Cómo personalizar nombres
+Edita `config.js`:
+- `INVITED_PLAYERS`: cambia `slug` y `name` de los 9 invitados (el panel Admin genera los links automáticamente).
+- `CHARACTERS`: cambia el `name` de `personaje1` a `personaje10` y del `Bebé Travieso`.
+
+## Cómo publicar
+1. **GitHub Pages:** sube el repo a GitHub y activa **Settings → Pages → Branch: `main` / root**.
+2. **Cloudflare Worker (ranking compartido):**
+   ```bash
+   cd worker
+   npx wrangler kv namespace create RANKING_KV
+   # Pega el id generado en worker/wrangler.toml
+   npx wrangler deploy
+   ```
+   Luego pega la URL del Worker en `API_URL` dentro de `config.js`.

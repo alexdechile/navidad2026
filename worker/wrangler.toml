@@ -1,0 +1,18 @@
+name = "navidad2026-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Crea el namespace KV con:
+#   npx wrangler kv namespace create RANKING_KV
+# y reemplaza el id abajo antes de hacer `npx wrangler deploy`.
+[[kv_namespaces]]
+binding = "RANKING_KV"
+id = "4842da19d2c542fc926a77576f9356eb"
+
+[vars]
+ADMIN_USER = "alex"
+# Para producción también puedes usar `npx wrangler secret put ADMIN_PASS`
+ADMIN_PASS = "lolo"
+# Cantidad total de jugadores que deben terminar para revelar el ranking automáticamente
+# (debe coincidir con la cantidad de INVITED_PLAYERS en config.js)
+TOTAL_PLAYERS = "10"
