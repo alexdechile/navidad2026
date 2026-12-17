@@ -29,16 +29,16 @@ window.GAME_CONFIG = {
   // 11 personajes reales (10 personas + el bebé travieso) + 2 inventados = 13 burbujas
   // Cambia el campo "name" por los nombres reales cuando quieras.
   CHARACTERS: [
-    { id: "p1", name: "personaje1", img: "assets/personajes/personaje1.webp", type: "real" },
-    { id: "p2", name: "personaje2", img: "assets/personajes/personaje2.webp", type: "real" },
-    { id: "p3", name: "personaje3", img: "assets/personajes/personaje3.webp", type: "real" },
-    { id: "p4", name: "personaje4", img: "assets/personajes/personaje4.webp", type: "real" },
-    { id: "p5", name: "personaje5", img: "assets/personajes/personaje5.webp", type: "real" },
-    { id: "p6", name: "personaje6", img: "assets/personajes/personaje6.webp", type: "real" },
-    { id: "p7", name: "personaje7", img: "assets/personajes/personaje7.webp", type: "real" },
-    { id: "p8", name: "personaje8", img: "assets/personajes/personaje8.webp", type: "real" },
-    { id: "p9", name: "personaje9", img: "assets/personajes/personaje9.webp", type: "real" },
-    { id: "p10", name: "personaje10", img: "assets/personajes/personaje10.webp", type: "real" },
+    { id: "p1", name: "Emi", img: "assets/personajes/personaje1.webp", type: "real" },
+    { id: "p2", name: "Personaje 2", img: "assets/personajes/personaje2.webp", type: "real" },
+    { id: "p3", name: "Personaje 3", img: "assets/personajes/personaje3.webp", type: "real" },
+    { id: "p4", name: "Vivi", img: "assets/personajes/personaje4.webp", type: "real" },
+    { id: "p5", name: "Vicky", img: "assets/personajes/personaje5.webp", type: "real" },
+    { id: "p6", name: "Lo", img: "assets/personajes/personaje6.webp", type: "real" },
+    { id: "p7", name: "Pipe", img: "assets/personajes/personaje7.webp", type: "real" },
+    { id: "p8", name: "Xime", img: "assets/personajes/personaje8.webp", type: "real" },
+    { id: "p9", name: "Mandi", img: "assets/personajes/personaje9.webp", type: "real" },
+    { id: "p10", name: "En", img: "assets/personajes/personaje10.webp", type: "real" },
     {
       id: "bebe",
       name: "Bebé Travieso",

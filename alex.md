@@ -1,6 +1,10 @@
 # Árbol de la Vida · Navidad 2026
 
 ## Último Realizado
+- **2026-12-17 (Personajes + Galería en Admin + Botones de Reset):**
+  - Cargados 8 nombres de personajes en `config.js` (`#1 Emi`, `#4 Vivi`, `#5 Vicky`, `#6 Lo`, `#7 Pipe`, `#8 Xime`, `#9 Mandi`, `#10 En`; pendientes `#2` y `#3`).
+  - Nueva pestaña **👥 Personajes** en el Panel Administrador con la foto circular de cada cara junto a su número y nombre para verificar quién es quién.
+  - Agregados 2 botones extra en la barra superior: **🔁 Reiniciar juego (personajes fijos)** y **🎲 Nuevo juego (mezclar personajes con intro de 3s)**, junto al **🔄 Desquite** existente.
 - **2026-12-17 (Despliegue):** Publicado en producción:
   - **Frontend (GitHub Pages):** `https://alexdechile.github.io/navidad2026/`
   - **Backend Ranking (Cloudflare Worker + KV):** `https://navidad2026-api.alex-48c.workers.dev` (KV `RANKING_KV` conectado y `API_URL` configurado en `config.js`).

@@ -54,7 +54,9 @@
         <button id="btn-ranking" class="icon-btn" title="Ver Ranking">🏆</button>
         <button id="btn-rules" class="icon-btn" title="Reglas del juego">❓</button>
         <button id="btn-sound" class="icon-btn" title="Activar/Silenciar sonido">🔊</button>
-        <button id="btn-reset" class="icon-btn" title="Pedir desquite (reiniciar)">🔄</button>
+        <button id="btn-reset-fixed" class="icon-btn" title="Reiniciar juego (personajes fijos)">🔁</button>
+        <button id="btn-reset-shuffle" class="icon-btn" title="Nuevo juego (mezclar personajes)">🎲</button>
+        <button id="btn-reset" class="icon-btn" title="Pedir desquite (mueve 1 personaje)">🔄</button>
         <button id="btn-admin" class="icon-btn" title="Panel Administrador">🔐</button>
       </div>
     </header>
@@ -210,12 +212,18 @@
       <div id="admin-panel" class="admin-panel hidden">
         <div class="admin-tabs">
           <button class="tab-btn active" data-tab="invites">🔗 Invitaciones</button>
-          <button class="tab-btn" data-tab="scores">🏆 Gestionar Ranking</button>
+          <button class="tab-btn" data-tab="characters">👥 Personajes</button>
+          <button class="tab-btn" data-tab="scores">🏆 Ranking</button>
         </div>
 
         <div id="tab-invites" class="tab-content active">
           <p class="admin-hint">Copia o comparte el enlace personal de cada invitado:</p>
           <div id="admin-invites-list" class="invites-list"></div>
+        </div>
+
+        <div id="tab-characters" class="tab-content hidden">
+          <p class="admin-hint">Caras y nombres cargados actualmente en el árbol (para verificar quién es quién):</p>
+          <div id="admin-characters-list" class="admin-characters-grid"></div>
         </div>
 
         <div id="tab-scores" class="tab-content hidden">

@@ -483,6 +483,7 @@
   }
 
   function startRematch() {
+    if (introActive) return;
     pauseTimer();
     winModal.classList.add("hidden");
     const prevAssignment = state ? state.assignment : null;
@@ -494,6 +495,34 @@
     updateHud();
     startTimer();
     showToast("🔄 ¡Desquite iniciado! (Ojo: algo cambió de lugar...)", "fake");
+  }
+
+  function resetGameFixed() {
+    if (introActive || !state) return;
+    pauseTimer();
+    winModal.classList.add("hidden");
+    const fixedAssignment = state.assignment.slice();
+    const nextAttempt = (state.attempt || 1) + 1;
+    state = createFreshState(null, nextAttempt);
+    state.assignment = fixedAssignment;
+    state.started = true;
+    saveState();
+    renderBubbles();
+    updateHud();
+    startTimer();
+    showToast("🔁 ¡Juego reiniciado! Los personajes se mantienen fijos.", "good");
+  }
+
+  function resetGameShuffle() {
+    if (introActive || !state) return;
+    pauseTimer();
+    winModal.classList.add("hidden");
+    const nextAttempt = (state.attempt || 1) + 1;
+    state = createFreshState(null, nextAttempt);
+    saveState();
+    renderBubbles();
+    updateHud();
+    runIntroSequence();
   }
 
   // ---------------- BOTÓN "SI VIENE EL JEFE" (EXCEL 5 SEGUNDOS) ----------------
@@ -854,7 +883,29 @@
       ? "☁️ Conectado a Cloudflare Worker"
       : "💻 Modo local (sin Worker en config.js)";
     renderAdminInvites();
+    renderAdminCharacters();
     renderAdminScores();
+  }
+
+  function renderAdminCharacters() {
+    const container = $("admin-characters-list");
+    if (!container) return;
+    container.innerHTML = "";
+    CFG.CHARACTERS.forEach((char, idx) => {
+      const card = document.createElement("div");
+      card.className = `admin-char-card${char.type === "fake" ? " is-fake" : ""}`;
+      let badge = `#${idx + 1}`;
+      if (char.isTrickster) badge = "👶 Trampa";
+      else if (char.type === "fake") badge = "🎅 Colado";
+      card.innerHTML = `
+        <div class="admin-char-avatar">
+          <img src="${char.img}" alt="${escapeHtml(char.name)}" />
+        </div>
+        <span class="admin-char-badge">${badge}</span>
+        <div class="admin-char-name">${escapeHtml(char.name)}</div>
+      `;
+      container.appendChild(card);
+    });
   }
 
   function buildInviteUrl(slug) {
@@ -1012,7 +1063,22 @@
       $("btn-sound").textContent = soundEnabled ? "🔊" : "🔇";
     });
 
+    $("btn-reset-fixed").addEventListener("click", () => {
+      if (introActive) return;
+      if (confirm("¿Reiniciar la partida desde cero manteniendo todos los personajes fijos en su mismo lugar?")) {
+        resetGameFixed();
+      }
+    });
+
+    $("btn-reset-shuffle").addEventListener("click", () => {
+      if (introActive) return;
+      if (confirm("¿Empezar una partida nueva mezclando todos los personajes en el árbol?")) {
+        resetGameShuffle();
+      }
+    });
+
     $("btn-reset").addEventListener("click", () => {
+      if (introActive) return;
       if (confirm("¿Pedir desquite? Se mantienen las burbujas en su sitio... ¡salvo una que se cambiará de lugar!")) {
         startRematch();
       }
@@ -1049,8 +1115,10 @@
         const target = btn.dataset.tab;
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
         $("tab-invites").classList.toggle("hidden", target !== "invites");
+        $("tab-characters").classList.toggle("hidden", target !== "characters");
         $("tab-scores").classList.toggle("hidden", target !== "scores");
         if (target === "scores") renderAdminScores();
+        if (target === "characters") renderAdminCharacters();
       });
     });
 
