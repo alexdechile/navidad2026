@@ -312,6 +312,36 @@
     });
   }
 
+  // ---------------- PANTALLA COMPLETA & VISIBILIDAD ADMIN ----------------
+  function enterFullscreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (el.requestFullscreen) {
+      el.requestFullscreen().catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      try { el.webkitRequestFullscreen(); } catch {}
+    }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        try { document.webkitExitFullscreen(); } catch {}
+      }
+    } else {
+      enterFullscreen();
+    }
+  }
+
+  function syncAdminOnlyControls() {
+    const btnResetFixed = $("btn-reset-fixed");
+    if (!btnResetFixed) return;
+    const isAdmin = Boolean(adminToken) || (currentPlayer && normalizeSlug(currentPlayer.slug) === "alex");
+    btnResetFixed.classList.toggle("hidden", !isAdmin);
+  }
+
   // ---------------- SECUENCIA INTRO (3 SEGUNDOS DE CARAS -> GIRO AL ÁRBOL) ----------------
   function clearIntroTimers() {
     introTimers.forEach((t) => clearTimeout(t));
@@ -374,7 +404,7 @@
           if (!bossActive && !document.hidden) {
             startTimer();
           }
-          showToast("🎄 ¡Comenzó el juego! Encuentra a los 11 reales.", "good");
+          showToast(`🎄 ¡Comenzó el juego! Encuentra a los ${TOTAL_REAL} reales.`, "good");
         }
       }, totalFlipMs);
       introTimers.push(finishIntroId);
@@ -511,18 +541,6 @@
     updateHud();
     startTimer();
     showToast("🔁 ¡Juego reiniciado! Los personajes se mantienen fijos.", "good");
-  }
-
-  function resetGameShuffle() {
-    if (introActive || !state) return;
-    pauseTimer();
-    winModal.classList.add("hidden");
-    const nextAttempt = (state.attempt || 1) + 1;
-    state = createFreshState(null, nextAttempt);
-    saveState();
-    renderBubbles();
-    updateHud();
-    runIntroSequence();
   }
 
   // ---------------- BOTÓN "SI VIENE EL JEFE" (EXCEL 5 SEGUNDOS) ----------------
@@ -882,6 +900,7 @@
     $("admin-api-badge").textContent = CFG.API_URL
       ? "☁️ Conectado a Cloudflare Worker"
       : "💻 Modo local (sin Worker en config.js)";
+    syncAdminOnlyControls();
     renderAdminInvites();
     renderAdminCharacters();
     renderAdminScores();
@@ -894,7 +913,7 @@
     CFG.CHARACTERS.forEach((char, idx) => {
       const card = document.createElement("div");
       card.className = `admin-char-card${char.type === "fake" ? " is-fake" : ""}`;
-      let badge = `#${idx + 1}`;
+      let badge = `#${char.num ?? idx + 1}`;
       if (char.isTrickster) badge = "👶 Trampa";
       else if (char.type === "fake") badge = "🎅 Colado";
       card.innerHTML = `
@@ -1032,6 +1051,7 @@
   // ---------------- INICIALIZACIÓN Y EVENTOS ----------------
   function initEvents() {
     $("btn-start-game").addEventListener("click", () => {
+      enterFullscreen();
       welcomeModal.classList.add("hidden");
       if (state && !state.finished) {
         if (!state.started) {
@@ -1063,17 +1083,12 @@
       $("btn-sound").textContent = soundEnabled ? "🔊" : "🔇";
     });
 
+    $("btn-fullscreen").addEventListener("click", toggleFullscreen);
+
     $("btn-reset-fixed").addEventListener("click", () => {
       if (introActive) return;
       if (confirm("¿Reiniciar la partida desde cero manteniendo todos los personajes fijos en su mismo lugar?")) {
         resetGameFixed();
-      }
-    });
-
-    $("btn-reset-shuffle").addEventListener("click", () => {
-      if (introActive) return;
-      if (confirm("¿Empezar una partida nueva mezclando todos los personajes en el árbol?")) {
-        resetGameShuffle();
       }
     });
 
@@ -1094,6 +1109,7 @@
     $("btn-admin-logout").addEventListener("click", () => {
       adminToken = null;
       sessionStorage.removeItem("arbol2026_admin_token");
+      syncAdminOnlyControls();
       $("admin-login-form").classList.remove("hidden");
       $("admin-panel").classList.add("hidden");
     });
@@ -1164,6 +1180,7 @@
 
     renderBubbles();
     updateHud();
+    syncAdminOnlyControls();
 
     if (state.finished) {
       $("win-score").textContent = formatScore(state.score);

@@ -1,6 +1,10 @@
 # Árbol de la Vida · Navidad 2026
 
 ## Último Realizado
+- **2026-12-17 (Ajuste personajes + Reset solo Admin + Pantalla completa):**
+  - Eliminado `#7` (estaba duplicado con `#3`), conservando intactos los números originales (`#1`, `#2`, `#3`, `#4`, `#5`, `#6`, `#8`, `#9`, `#10` + Bebé + 2 colados = **12 burbujas**, **10 reales**).
+  - El botón de reset con personajes fijos (`🔁`) ahora es **solo visible para el Administrador** (se quitó el botón extra de mezclar del HUD).
+  - Agregada **pantalla completa** automática al tocar "¡Comenzar a jugar!" (en navegadores compatibles) más botón `⛶` en la barra superior.
 - **2026-12-17 (Personajes + Galería en Admin + Botones de Reset):**
   - Cargados 8 nombres de personajes en `config.js` (`#1 Emi`, `#4 Vivi`, `#5 Vicky`, `#6 Lo`, `#7 Pipe`, `#8 Xime`, `#9 Mandi`, `#10 En`; pendientes `#2` y `#3`).
   - Nueva pestaña **👥 Personajes** en el Panel Administrador con la foto circular de cada cara junto a su número y nombre para verificar quién es quién.

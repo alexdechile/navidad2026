@@ -26,19 +26,18 @@ window.GAME_CONFIG = {
     { slug: "alex", name: "Alex (Admin)" }
   ],
 
-  // 11 personajes reales (10 personas + el bebé travieso) + 2 inventados = 13 burbujas
-  // Cambia el campo "name" por los nombres reales cuando quieras.
+  // 10 personajes reales (9 personas + el bebé travieso) + 2 inventados = 12 burbujas
+  // Se eliminó el #7 (era duplicado del #3) manteniendo los números originales.
   CHARACTERS: [
-    { id: "p1", name: "Emi", img: "assets/personajes/personaje1.webp", type: "real" },
-    { id: "p2", name: "Personaje 2", img: "assets/personajes/personaje2.webp", type: "real" },
-    { id: "p3", name: "Personaje 3", img: "assets/personajes/personaje3.webp", type: "real" },
-    { id: "p4", name: "Vivi", img: "assets/personajes/personaje4.webp", type: "real" },
-    { id: "p5", name: "Vicky", img: "assets/personajes/personaje5.webp", type: "real" },
-    { id: "p6", name: "Lo", img: "assets/personajes/personaje6.webp", type: "real" },
-    { id: "p7", name: "Pipe", img: "assets/personajes/personaje7.webp", type: "real" },
-    { id: "p8", name: "Xime", img: "assets/personajes/personaje8.webp", type: "real" },
-    { id: "p9", name: "Mandi", img: "assets/personajes/personaje9.webp", type: "real" },
-    { id: "p10", name: "En", img: "assets/personajes/personaje10.webp", type: "real" },
+    { id: "p1", num: 1, name: "Emi", img: "assets/personajes/personaje1.webp", type: "real" },
+    { id: "p2", num: 2, name: "Personaje 2", img: "assets/personajes/personaje2.webp", type: "real" },
+    { id: "p3", num: 3, name: "Personaje 3", img: "assets/personajes/personaje3.webp", type: "real" },
+    { id: "p4", num: 4, name: "Vivi", img: "assets/personajes/personaje4.webp", type: "real" },
+    { id: "p5", num: 5, name: "Vicky", img: "assets/personajes/personaje5.webp", type: "real" },
+    { id: "p6", num: 6, name: "Lo", img: "assets/personajes/personaje6.webp", type: "real" },
+    { id: "p8", num: 8, name: "Xime", img: "assets/personajes/personaje8.webp", type: "real" },
+    { id: "p9", num: 9, name: "Mandi", img: "assets/personajes/personaje9.webp", type: "real" },
+    { id: "p10", num: 10, name: "En", img: "assets/personajes/personaje10.webp", type: "real" },
     {
       id: "bebe",
       name: "Bebé Travieso",
@@ -76,9 +75,8 @@ window.GAME_CONFIG = {
     { id: 8,  cx: 20.91, cy: 56.95, w: 5.8, h: 6.2 },
     { id: 9,  cx: 60.87, cy: 54.14, w: 7.2, h: 8.6 },
     { id: 10, cx: 73.75, cy: 60.65, w: 6.2, h: 7.0 },
-    // 2 burbujas adicionales del cuadro para los personajes inventados
-    { id: 11, cx: 68.50, cy: 67.30, w: 6.8, h: 7.4 },
-    { id: 12, cx: 39.85, cy: 44.30, w: 6.4, h: 7.0 }
+    // 1 burbuja adicional del cuadro para completar las 12 burbujas
+    { id: 11, cx: 68.50, cy: 67.30, w: 6.8, h: 7.4 }
   ],
 
   // Duración del modo camuflaje Excel ("Si viene el jefe") en segundos
