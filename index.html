@@ -100,7 +100,7 @@
       <ul class="rules-list">
         <li>
           <span class="rule-ico">👀</span>
-          <span>Al cerrar este mensaje verás las <strong>caras por 3 segundos</strong> antes de que giren y se incorporen al árbol. ¡Aprovéchalos!</span>
+          <span>Al cerrar este mensaje verás las <strong>caras por 10 segundos</strong> antes de que giren y se incorporen al árbol. ¡Aprovéchalos!</span>
         </li>
         <li>
           <span class="rule-ico">👆</span>
@@ -137,7 +137,10 @@
   <!-- MODAL DE VICTORIA -->
   <div id="win-modal" class="modal-backdrop hidden">
     <div class="modal-card win-card">
-      <div class="modal-badge">🎉 ¡LO LOGRASTE!</div>
+      <div class="win-top-bar">
+        <div class="modal-badge">🎉 ¡LO LOGRASTE!</div>
+        <button class="close-btn" data-close="win-modal" aria-label="Ver árbol completo">✕</button>
+      </div>
       <h2>¡Descubriste a todos!</h2>
       <div class="win-stats">
         <div class="win-stat">
@@ -161,8 +164,9 @@
       <p id="win-save-status" class="save-status"></p>
 
       <div class="modal-footer modal-footer-row">
-        <button id="btn-win-ranking" class="btn btn-primary">🏆 Ver Ranking</button>
-        <button id="btn-win-rematch" class="btn btn-secondary">🔄 Pedir Desquite</button>
+        <button id="btn-win-tree" class="btn btn-secondary" data-close="win-modal">👀 Ver árbol</button>
+        <button id="btn-win-ranking" class="btn btn-primary">🏆 Ranking</button>
+        <button id="btn-win-rematch" class="btn btn-secondary">🔄 Desquite</button>
       </div>
     </div>
   </div>

@@ -275,6 +275,9 @@
       if (state.openSlot === index) {
         btn.classList.add("is-open");
       }
+      if (char.type === "fake") {
+        btn.classList.add("is-fake-char");
+      }
 
       btn.innerHTML = `
         <div class="bubble-face">
@@ -304,6 +307,7 @@
       }
 
       node.classList.toggle("is-open", state.openSlot === idx);
+      node.classList.toggle("is-fake-char", char.type === "fake");
       node.classList.remove("is-error");
       if (idx === errorSlot) {
         void node.offsetWidth; // reflow para reiniciar animación
@@ -478,18 +482,36 @@
     }
   }
 
+  function revealAllBubbles() {
+    if (state) state.openSlot = null;
+    refreshBubbleVisuals();
+    bubblesLayer.classList.add("is-revealed");
+  }
+
+  function hideRevealedBubbles() {
+    bubblesLayer.classList.remove("is-revealed");
+  }
+
   async function finishGame() {
     pauseTimer();
     state.finished = true;
+    state.openSlot = null;
     saveState();
     sfxWin();
+    revealAllBubbles();
+    showToast("🎉 ¡Los descubriste a todos! Mira dónde estaba cada personaje.", "good");
 
     $("win-score").textContent = formatScore(state.score);
     $("win-time").textContent = formatTime(state.elapsedMs);
     $("win-errors").textContent = String(state.errors);
     $("win-save-status").textContent = "Guardando tu puntaje en el ranking...";
 
-    winModal.classList.remove("hidden");
+    // Dejar 1.8s para ver todas las caras reveladas en el árbol antes de abrir el modal
+    const modalTimer = setTimeout(() => {
+      if (state && state.finished) {
+        winModal.classList.remove("hidden");
+      }
+    }, 1800);
 
     const ok = await submitScore({
       slug: currentPlayer.slug,
@@ -510,11 +532,13 @@
         ? `🔒 Guardado en este navegador en secreto (${rankData.playedCount} de ${rankData.totalPlayers} ya jugaron).`
         : "⚠️ Guardado en este navegador (ranking remoto no configurado aún).";
     }
+    void modalTimer;
   }
 
   function startRematch() {
     if (introActive) return;
     pauseTimer();
+    hideRevealedBubbles();
     winModal.classList.add("hidden");
     const prevAssignment = state ? state.assignment : null;
     const nextAttempt = (state ? state.attempt : 0) + 1;
@@ -530,6 +554,7 @@
   function resetGameFixed() {
     if (introActive || !state) return;
     pauseTimer();
+    hideRevealedBubbles();
     winModal.classList.add("hidden");
     const fixedAssignment = state.assignment.slice();
     const nextAttempt = (state.attempt || 1) + 1;
@@ -1183,6 +1208,7 @@
     syncAdminOnlyControls();
 
     if (state.finished) {
+      revealAllBubbles();
       $("win-score").textContent = formatScore(state.score);
       $("win-time").textContent = formatTime(state.elapsedMs);
       $("win-errors").textContent = String(state.errors);

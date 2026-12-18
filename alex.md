@@ -1,6 +1,10 @@
 # Árbol de la Vida · Navidad 2026
 
 ## Último Realizado
+- **2026-12-17 (Todos los personajes completos + Intro 10s + Revelación final):**
+  - Completados todos los nombres en `config.js`: `#1 Emi`, `#2 Alex`, `#3 Pipe`, `#4 Vivi`, `#5 Vicky`, `#6 Lo`, `#8 Xime`, `#9 Mandi`, `#10 En` (+ Bebé Travieso y 2 colados).
+  - Aumentado el tiempo de memorización inicial tras cerrar el modal de bienvenida a **10 segundos** (`INTRO_PREVIEW_SECONDS: 10`).
+  - Al terminar la partida, se revelan **todas las caras en su lugar** con **bolitas más grandes, redondas y uniformes** (`10.2%`, `aspect-ratio: 1/1`), con sus nombres visibles y botón **👀 Ver árbol** en el modal de victoria.
 - **2026-12-17 (Ajuste personajes + Reset solo Admin + Pantalla completa):**
   - Eliminado `#7` (estaba duplicado con `#3`), conservando intactos los números originales (`#1`, `#2`, `#3`, `#4`, `#5`, `#6`, `#8`, `#9`, `#10` + Bebé + 2 colados = **12 burbujas**, **10 reales**).
   - El botón de reset con personajes fijos (`🔁`) ahora es **solo visible para el Administrador** (se quitó el botón extra de mezclar del HUD).

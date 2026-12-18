@@ -378,6 +378,52 @@ html, body {
   }
 }
 
+/* Revelación final: todas las caras visibles en bolitas más grandes y uniformes */
+.bubbles-layer.is-revealed .bubble-slot {
+  width: 10.2% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  z-index: 12;
+  cursor: default;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s ease;
+}
+
+.bubbles-layer.is-revealed .bubble-slot:hover {
+  transform: translate(-50%, -50%) scale(1.16);
+  z-index: 25;
+}
+
+.bubbles-layer.is-revealed .bubble-slot::before {
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(246, 196, 83, 0.85);
+  animation: none;
+}
+
+.bubbles-layer.is-revealed .bubble-slot .bubble-face {
+  opacity: 1;
+  transform: scale(1);
+  border-width: 2.5px;
+  transition: opacity 0.35s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bubbles-layer.is-revealed .bubble-slot .bubble-label {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+  bottom: -21px;
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  z-index: 2;
+}
+
+.bubbles-layer.is-revealed .bubble-slot.is-fake-char .bubble-face {
+  border-color: #f25f5c;
+}
+
+.bubbles-layer.is-revealed .bubble-slot.is-fake-char .bubble-label {
+  border-color: rgba(242, 95, 92, 0.8);
+  color: #ffd0cf;
+}
+
 .bubble-face img {
   width: 100%;
   height: 100%;
@@ -671,6 +717,17 @@ html, body {
 /* ---------------- VICTORIA ---------------- */
 .win-card {
   text-align: center;
+}
+
+.win-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.win-top-bar .modal-badge {
+  margin-bottom: 0;
 }
 
 .win-stats {

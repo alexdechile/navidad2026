@@ -30,8 +30,8 @@ window.GAME_CONFIG = {
   // Se eliminó el #7 (era duplicado del #3) manteniendo los números originales.
   CHARACTERS: [
     { id: "p1", num: 1, name: "Emi", img: "assets/personajes/personaje1.webp", type: "real" },
-    { id: "p2", num: 2, name: "Personaje 2", img: "assets/personajes/personaje2.webp", type: "real" },
-    { id: "p3", num: 3, name: "Personaje 3", img: "assets/personajes/personaje3.webp", type: "real" },
+    { id: "p2", num: 2, name: "Alex", img: "assets/personajes/personaje2.webp", type: "real" },
+    { id: "p3", num: 3, name: "Pipe", img: "assets/personajes/personaje3.webp", type: "real" },
     { id: "p4", num: 4, name: "Vivi", img: "assets/personajes/personaje4.webp", type: "real" },
     { id: "p5", num: 5, name: "Vicky", img: "assets/personajes/personaje5.webp", type: "real" },
     { id: "p6", num: 6, name: "Lo", img: "assets/personajes/personaje6.webp", type: "real" },
@@ -83,7 +83,7 @@ window.GAME_CONFIG = {
   BOSS_KEY_SECONDS: 5,
 
   // Segundos que se muestran las caras antes de girar e incorporarse al árbol
-  INTRO_PREVIEW_SECONDS: 3,
+  INTRO_PREVIEW_SECONDS: 10,
 
   // Mantener el ranking en secreto hasta que todos los invitados hayan jugado
   RANKING_SECRET_UNTIL_ALL_PLAY: true
