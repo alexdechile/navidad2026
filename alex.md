@@ -1,6 +1,9 @@
 # Árbol de la Vida · Navidad 2026
 
 ## Último Realizado
+- **2026-12-17 (Invitados reales de la familia + Worker actualizado a 9):**
+  - Configurados los 9 enlaces personales con los nombres de la familia (`emi`, `alex`, `pipe`, `vivi`, `vicky`, `lo`, `xime`, `mandi`, `en`) en `config.js`.
+  - Actualizado `TOTAL_PLAYERS = "9"` en `worker/wrangler.toml` y redesplegado el Cloudflare Worker para que el ranking secreto se revele automáticamente cuando los 9 hayan jugado.
 - **2026-12-17 (Todos los personajes completos + Intro 10s + Revelación final):**
   - Completados todos los nombres en `config.js`: `#1 Emi`, `#2 Alex`, `#3 Pipe`, `#4 Vivi`, `#5 Vicky`, `#6 Lo`, `#8 Xime`, `#9 Mandi`, `#10 En` (+ Bebé Travieso y 2 colados).
   - Aumentado el tiempo de memorización inicial tras cerrar el modal de bienvenida a **10 segundos** (`INTRO_PREVIEW_SECONDS: 10`).

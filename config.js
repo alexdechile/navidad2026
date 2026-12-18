@@ -12,18 +12,17 @@ window.GAME_CONFIG = {
   TITLE: "Árbol de la Vida · Navidad 2026",
 
   // Lista de invitados válidos para el parámetro ?invitado=...
-  // Puedes cambiar estos nombres cuando quieras; los links del Panel Admin se actualizan solos.
+  // Los mismos 9 integrantes de la familia que aparecen en el árbol.
   INVITED_PLAYERS: [
-    { slug: "invitado1", name: "Invitado 1" },
-    { slug: "invitado2", name: "Invitado 2" },
-    { slug: "invitado3", name: "Invitado 3" },
-    { slug: "invitado4", name: "Invitado 4" },
-    { slug: "invitado5", name: "Invitado 5" },
-    { slug: "invitado6", name: "Invitado 6" },
-    { slug: "invitado7", name: "Invitado 7" },
-    { slug: "invitado8", name: "Invitado 8" },
-    { slug: "invitado9", name: "Invitado 9" },
-    { slug: "alex", name: "Alex (Admin)" }
+    { slug: "emi", name: "Emi" },
+    { slug: "alex", name: "Alex" },
+    { slug: "pipe", name: "Pipe" },
+    { slug: "vivi", name: "Vivi" },
+    { slug: "vicky", name: "Vicky" },
+    { slug: "lo", name: "Lo" },
+    { slug: "xime", name: "Xime" },
+    { slug: "mandi", name: "Mandi" },
+    { slug: "en", name: "En" }
   ],
 
   // 10 personajes reales (9 personas + el bebé travieso) + 2 inventados = 12 burbujas
