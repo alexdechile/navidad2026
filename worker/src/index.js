@@ -70,17 +70,32 @@ async function writeRanking(env, list) {
 
 async function readRankingConfig(env) {
   const raw = await env.RANKING_KV.get(CONFIG_KEY);
-  if (!raw) return { forceUnlocked: false };
+  const defaults = { forceUnlocked: false, resetAt: 0, playerResetAt: {} };
+  if (!raw) return defaults;
   try {
     const parsed = JSON.parse(raw);
-    return { forceUnlocked: Boolean(parsed && parsed.forceUnlocked) };
+    return {
+      forceUnlocked: Boolean(parsed && parsed.forceUnlocked),
+      resetAt: Number(parsed && parsed.resetAt) || 0,
+      playerResetAt:
+        parsed && parsed.playerResetAt && typeof parsed.playerResetAt === "object" && !Array.isArray(parsed.playerResetAt)
+          ? parsed.playerResetAt
+          : {}
+    };
   } catch {
-    return { forceUnlocked: false };
+    return defaults;
   }
 }
 
 async function writeRankingConfig(env, cfg) {
-  await env.RANKING_KV.put(CONFIG_KEY, JSON.stringify({ forceUnlocked: Boolean(cfg.forceUnlocked) }));
+  await env.RANKING_KV.put(
+    CONFIG_KEY,
+    JSON.stringify({
+      forceUnlocked: Boolean(cfg.forceUnlocked),
+      resetAt: Number(cfg.resetAt) || 0,
+      playerResetAt: cfg.playerResetAt && typeof cfg.playerResetAt === "object" ? cfg.playerResetAt : {}
+    })
+  );
 }
 
 async function isAdminAuthorized(request, env) {
@@ -132,20 +147,22 @@ export default {
       });
     }
 
-    // GET /api/progress?slug=<slug> -> recupera partida pausada en la nube
+    // GET /api/progress?slug=<slug> -> recupera partida pausada en la nube + resetAt para invalidar localStorage viejo
     if (request.method === "GET" && path === "/api/progress") {
       const slug = String(url.searchParams.get("slug") || "").trim().toLowerCase().slice(0, 40);
       if (!slug) {
         return jsonResponse(request, { error: "Falta slug" }, 400);
       }
+      const cfg = await readRankingConfig(env);
+      const resetAt = Math.max(Number(cfg.resetAt) || 0, Number(cfg.playerResetAt && cfg.playerResetAt[slug]) || 0);
       const raw = await env.RANKING_KV.get(PROGRESS_PREFIX + slug);
       if (!raw) {
-        return jsonResponse(request, { ok: true, progress: null });
+        return jsonResponse(request, { ok: true, progress: null, resetAt });
       }
       try {
-        return jsonResponse(request, { ok: true, progress: JSON.parse(raw) });
+        return jsonResponse(request, { ok: true, progress: JSON.parse(raw), resetAt });
       } catch {
-        return jsonResponse(request, { ok: true, progress: null });
+        return jsonResponse(request, { ok: true, progress: null, resetAt });
       }
     }
 
@@ -396,7 +413,8 @@ export default {
       } catch {}
 
       const forceUnlocked = Boolean(body.forceUnlocked);
-      await writeRankingConfig(env, { forceUnlocked });
+      const cfg = await readRankingConfig(env);
+      await writeRankingConfig(env, { ...cfg, forceUnlocked });
       return jsonResponse(request, { ok: true, forceUnlocked });
     }
 
@@ -411,12 +429,16 @@ export default {
         body = await request.json();
       } catch {}
 
+      const cfg = await readRankingConfig(env);
+
       if (body.all) {
+        const resetAt = Date.now();
         await writeRanking(env, []);
+        await writeRankingConfig(env, { ...cfg, resetAt, playerResetAt: {} });
         await Promise.all(
           Array.from(VALID_SLUGS).map((s) => env.RANKING_KV.delete(PROGRESS_PREFIX + s))
         );
-        return jsonResponse(request, { ok: true, cleared: "all" });
+        return jsonResponse(request, { ok: true, cleared: "all", resetAt });
       }
 
       const slug = String(body.slug || "").trim().toLowerCase();
@@ -424,11 +446,16 @@ export default {
         return jsonResponse(request, { error: "Falta slug o all:true" }, 400);
       }
 
+      const resetAt = Date.now();
       const list = await readRanking(env);
       const filtered = list.filter((r) => r.slug !== slug);
       await writeRanking(env, filtered);
+      await writeRankingConfig(env, {
+        ...cfg,
+        playerResetAt: { ...(cfg.playerResetAt || {}), [slug]: resetAt }
+      });
       await env.RANKING_KV.delete(PROGRESS_PREFIX + slug);
-      return jsonResponse(request, { ok: true, cleared: slug });
+      return jsonResponse(request, { ok: true, cleared: slug, resetAt });
     }
 
     return jsonResponse(request, { error: "Ruta no encontrada" }, 404);

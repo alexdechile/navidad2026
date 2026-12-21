@@ -252,8 +252,13 @@
       );
       if (!res.ok) return null;
       const data = await res.json();
-      if (!data || !data.progress || !Array.isArray(data.progress.assignment)) return null;
-      return data.progress;
+      if (!data) return null;
+      const progress =
+        data.progress && Array.isArray(data.progress.assignment) ? data.progress : null;
+      return {
+        progress,
+        resetAt: Number(data.resetAt) || 0
+      };
     } catch {
       return null;
     } finally {
@@ -1506,8 +1511,12 @@
     if (slug) {
       const filtered = getLocalRanking().filter((r) => r.slug !== slug);
       saveLocalRanking(filtered);
+      try { localStorage.removeItem(stateKey(slug)); } catch {}
     } else {
       saveLocalRanking([]);
+      CFG.INVITED_PLAYERS.forEach((p) => {
+        try { localStorage.removeItem(stateKey(p.slug)); } catch {}
+      });
     }
 
     if (!CFG.API_URL) return;
@@ -1713,11 +1722,25 @@
     }
 
     currentPlayer = matched;
-    const localState = loadState(currentPlayer.slug);
+    let localState = loadState(currentPlayer.slug);
     state = localState;
 
-    const cloudProgress = await fetchCloudProgress(currentPlayer.slug);
-    if (cloudProgress && Array.isArray(cloudProgress.assignment) && cloudProgress.assignment.length === CFG.BUBBLE_SLOTS.length) {
+    const cloudData = await fetchCloudProgress(currentPlayer.slug);
+    const resetAt = cloudData ? Number(cloudData.resetAt) || 0 : 0;
+    const cloudProgress = cloudData ? cloudData.progress : null;
+
+    if (resetAt > 0 && (Number(localState.updatedAt) || 0) < resetAt) {
+      try { localStorage.removeItem(stateKey(currentPlayer.slug)); } catch {}
+      localState = createFreshState();
+      state = localState;
+    }
+
+    if (
+      cloudProgress &&
+      Array.isArray(cloudProgress.assignment) &&
+      cloudProgress.assignment.length === CFG.BUBBLE_SLOTS.length &&
+      (Number(cloudProgress.updatedAt) || 0) >= resetAt
+    ) {
       const cloudUpdated = Number(cloudProgress.updatedAt) || 0;
       const localUpdated = Number(localState.updatedAt) || 0;
       const shouldUseCloud =
