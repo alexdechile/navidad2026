@@ -56,6 +56,7 @@
   let helpReturnToPause = false;
   let struggleHintShown = false;
   let lastCloudSyncTs = 0;
+  let activeResetEpoch = 0;
 
   // ---------------- AUDIO SINTÉTICO (WebAudio API) ----------------
   let audioCtx = null;
@@ -192,6 +193,8 @@
       paused: false,
       pausedAt: null,
       openSlot: null,
+      createdAt: Date.now(),
+      resetEpoch: activeResetEpoch,
       updatedAt: Date.now()
     };
   }
@@ -209,6 +212,8 @@
         ...parsed,
         surrendered: Boolean(parsed.surrendered),
         paused: Boolean(parsed.paused),
+        createdAt: Number(parsed.createdAt) || 0,
+        resetEpoch: Number(parsed.resetEpoch) || 0,
         updatedAt: Number(parsed.updatedAt) || 0
       };
     } catch {
@@ -287,6 +292,8 @@
                 started: Boolean(progressState.started),
                 paused: Boolean(progressState.paused),
                 pausedAt: progressState.pausedAt || new Date().toISOString(),
+                createdAt: Number(progressState.createdAt) || Number(progressState.updatedAt) || Date.now(),
+                resetEpoch: Number(progressState.resetEpoch) || activeResetEpoch,
                 updatedAt: Number(progressState.updatedAt) || Date.now()
               }
             };
@@ -617,7 +624,9 @@
     state.paused = true;
     state.pausedAt = new Date().toISOString();
     refreshBubbleVisuals();
-    saveState();
+    if (!fromResume) {
+      saveState();
+    }
 
     treeStage.classList.add("is-paused");
     struggleBanner.classList.add("hidden");
@@ -1208,6 +1217,11 @@
         adminToken = null;
         sessionStorage.removeItem("arbol2026_admin_token");
         openAdminModal();
+      } else if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.resetAt && (!slug || (currentPlayer && currentPlayer.slug === slug))) {
+          activeResetEpoch = Number(data.resetAt) || activeResetEpoch;
+        }
       }
     } catch (err) {
       console.warn("Error actualizando estado de ranking remoto:", err);
@@ -1533,6 +1547,11 @@
         adminToken = null;
         sessionStorage.removeItem("arbol2026_admin_token");
         openAdminModal();
+      } else if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.resetAt && (!slug || (currentPlayer && currentPlayer.slug === slug))) {
+          activeResetEpoch = Number(data.resetAt) || activeResetEpoch;
+        }
       }
     } catch (err) {
       console.warn("Error reseteando ranking remoto:", err);
@@ -1686,7 +1705,7 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         pauseTimer();
-        if (state && state.started && !state.finished && Date.now() - lastCloudSyncTs > 4000) {
+        if (state && state.started && !state.finished && !state.paused && Date.now() - lastCloudSyncTs > 4000) {
           syncProgressToCloud({ ...state, paused: true, pausedAt: new Date().toISOString() }, { keepalive: true });
         }
       } else if (state && state.started && !state.finished && !state.paused && !bossActive && !introActive && !isAnyBlockingModalOpen()) {
@@ -1695,7 +1714,7 @@
     });
 
     window.addEventListener("pagehide", () => {
-      if (state && state.started && !state.finished) {
+      if (state && state.started && !state.finished && !state.paused) {
         pauseTimer();
         if (Date.now() - lastCloudSyncTs > 4000) {
           syncProgressToCloud({ ...state, paused: true, pausedAt: new Date().toISOString() }, { keepalive: true });
@@ -1726,10 +1745,10 @@
     state = localState;
 
     const cloudData = await fetchCloudProgress(currentPlayer.slug);
-    const resetAt = cloudData ? Number(cloudData.resetAt) || 0 : 0;
+    activeResetEpoch = cloudData ? Number(cloudData.resetAt) || 0 : 0;
     const cloudProgress = cloudData ? cloudData.progress : null;
 
-    if (resetAt > 0 && (Number(localState.updatedAt) || 0) < resetAt) {
+    if (activeResetEpoch > 0 && (Number(localState.resetEpoch) || 0) !== activeResetEpoch) {
       try { localStorage.removeItem(stateKey(currentPlayer.slug)); } catch {}
       localState = createFreshState();
       state = localState;
@@ -1739,7 +1758,7 @@
       cloudProgress &&
       Array.isArray(cloudProgress.assignment) &&
       cloudProgress.assignment.length === CFG.BUBBLE_SLOTS.length &&
-      (Number(cloudProgress.updatedAt) || 0) >= resetAt
+      (activeResetEpoch === 0 || (Number(cloudProgress.resetEpoch) || 0) === activeResetEpoch)
     ) {
       const cloudUpdated = Number(cloudProgress.updatedAt) || 0;
       const localUpdated = Number(localState.updatedAt) || 0;

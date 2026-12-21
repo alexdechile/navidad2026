@@ -190,6 +190,20 @@ export default {
         return jsonResponse(request, { error: "Progreso inválido" }, 400);
       }
 
+      const cfg = await readRankingConfig(env);
+      const currentResetAt = Math.max(
+        Number(cfg.resetAt) || 0,
+        Number(cfg.playerResetAt && cfg.playerResetAt[slug]) || 0
+      );
+      const incomingEpoch = Number(p.resetEpoch) || 0;
+      if (currentResetAt > 0 && incomingEpoch !== currentResetAt) {
+        return jsonResponse(
+          request,
+          { ok: false, stale: true, resetAt: currentResetAt },
+          409
+        );
+      }
+
       const savedAt = Number(p.updatedAt) || Date.now();
       const sanitized = {
         assignment: p.assignment.map((id) => String(id).slice(0, 32)),
@@ -207,6 +221,8 @@ export default {
         started: Boolean(p.started),
         paused: Boolean(p.paused),
         pausedAt: typeof p.pausedAt === "string" ? p.pausedAt.slice(0, 40) : new Date().toISOString(),
+        createdAt: Number(p.createdAt) || savedAt,
+        resetEpoch: incomingEpoch,
         updatedAt: savedAt
       };
 
