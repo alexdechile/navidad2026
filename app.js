@@ -13,9 +13,11 @@
 
   const gateScreen = $("gate-screen");
   const appEl = $("app");
+  const treeStage = $("tree-stage");
   const bubblesLayer = $("bubbles-layer");
   const feedbackToast = $("feedback-toast");
   const introBanner = $("intro-banner");
+  const struggleBanner = $("struggle-banner");
 
   const hudPlayer = $("hud-player");
   const hudAttempt = $("hud-attempt");
@@ -25,10 +27,15 @@
 
   const welcomeModal = $("welcome-modal");
   const welcomeTitle = $("welcome-title");
+  const pauseModal = $("pause-modal");
+  const helpModal = $("help-modal");
   const winModal = $("win-modal");
   const rankingModal = $("ranking-modal");
   const adminModal = $("admin-modal");
   const bossOverlay = $("boss-overlay");
+
+  const btnPause = $("btn-pause");
+  const btnSurrender = $("btn-surrender");
 
   // ---------------- ESTADO EN MEMORIA ----------------
   let currentPlayer = null; // { slug, name }
@@ -43,6 +50,12 @@
   let introTimers = [];
   let adminToken = sessionStorage.getItem("arbol2026_admin_token") || null;
   let adminForceUnlocked = false;
+  let chatHistory = [];
+  let chatBusy = false;
+  let helpMode = "help";
+  let helpReturnToPause = false;
+  let struggleHintShown = false;
+  let lastCloudSyncTs = 0;
 
   // ---------------- AUDIO SINTÉTICO (WebAudio API) ----------------
   let audioCtx = null;
@@ -175,7 +188,11 @@
       attempt: nextAttempt,
       started: false,
       finished: false,
-      openSlot: null
+      surrendered: false,
+      paused: false,
+      pausedAt: null,
+      openSlot: null,
+      updatedAt: Date.now()
     };
   }
 
@@ -187,7 +204,13 @@
       if (!Array.isArray(parsed.assignment) || parsed.assignment.length !== CFG.BUBBLE_SLOTS.length) {
         return createFreshState();
       }
-      return parsed;
+      return {
+        ...createFreshState(),
+        ...parsed,
+        surrendered: Boolean(parsed.surrendered),
+        paused: Boolean(parsed.paused),
+        updatedAt: Number(parsed.updatedAt) || 0
+      };
     } catch {
       return createFreshState();
     }
@@ -195,10 +218,82 @@
 
   function saveState() {
     if (!currentPlayer || !state) return;
+    state.updatedAt = Date.now();
     try {
       localStorage.setItem(stateKey(currentPlayer.slug), JSON.stringify(state));
     } catch {
       // ignorar si storage está lleno o bloqueado
+    }
+  }
+
+  // ---------------- SINCRONIZACIÓN DE PAUSA EN LA NUBE (KV) ----------------
+  function isAnyBlockingModalOpen() {
+    return (
+      !welcomeModal.classList.contains("hidden") ||
+      !pauseModal.classList.contains("hidden") ||
+      !helpModal.classList.contains("hidden")
+    );
+  }
+
+  function updateGameActionButtons() {
+    const canPauseOrSurrender = Boolean(state && state.started && !state.finished && !introActive);
+    if (btnSurrender) btnSurrender.classList.toggle("hidden", !canPauseOrSurrender);
+    if (btnPause) btnPause.disabled = !canPauseOrSurrender;
+  }
+
+  async function fetchCloudProgress(slug) {
+    if (!CFG.API_URL || !slug) return null;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+    try {
+      const res = await fetch(
+        `${CFG.API_URL.replace(/\/$/, "")}/api/progress?slug=${encodeURIComponent(slug)}`,
+        ctrl ? { signal: ctrl.signal } : {}
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !data.progress || !Array.isArray(data.progress.assignment)) return null;
+      return data.progress;
+    } catch {
+      return null;
+    } finally {
+      if (tid) clearTimeout(tid);
+    }
+  }
+
+  async function syncProgressToCloud(progressState, { keepalive = false } = {}) {
+    if (!CFG.API_URL || !currentPlayer) return false;
+    lastCloudSyncTs = Date.now();
+    try {
+      const payload =
+        progressState === null
+          ? { slug: currentPlayer.slug, progress: null }
+          : {
+              slug: currentPlayer.slug,
+              progress: {
+                assignment: progressState.assignment,
+                discoveredReal: progressState.discoveredReal,
+                seenAll: progressState.seenAll,
+                score: progressState.score,
+                errors: progressState.errors,
+                elapsedMs: Math.round(progressState.elapsedMs),
+                trickTriggered: Boolean(progressState.trickTriggered),
+                attempt: progressState.attempt,
+                started: Boolean(progressState.started),
+                paused: Boolean(progressState.paused),
+                pausedAt: progressState.pausedAt || new Date().toISOString(),
+                updatedAt: Number(progressState.updatedAt) || Date.now()
+              }
+            };
+      const res = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/api/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        keepalive
+      });
+      return res.ok;
+    } catch {
+      return false;
     }
   }
 
@@ -223,10 +318,10 @@
 
   // ---------------- CRONÓMETRO ----------------
   function startTimer() {
-    if (timerInterval || !state || state.finished || bossActive) return;
+    if (timerInterval || !state || state.finished || state.paused || bossActive || introActive) return;
     lastTickTs = performance.now();
     timerInterval = setInterval(() => {
-      if (!state || state.finished || bossActive) return;
+      if (!state || state.finished || state.paused || bossActive) return;
       const now = performance.now();
       state.elapsedMs += now - lastTickTs;
       lastTickTs = now;
@@ -404,8 +499,10 @@
 
         if (state && !state.finished) {
           state.started = true;
+          state.paused = false;
           saveState();
-          if (!bossActive && !document.hidden) {
+          updateGameActionButtons();
+          if (!bossActive && !document.hidden && !isAnyBlockingModalOpen()) {
             startTimer();
           }
           showToast(`🎄 ¡Comenzó el juego! Encuentra a los ${TOTAL_REAL} reales.`, "good");
@@ -418,10 +515,11 @@
 
   // ---------------- MECÁNICA PRINCIPAL AL TOCAR BURBUJA ----------------
   function handleBubbleClick(slotIndex) {
-    if (!state || state.finished || bossActive || introActive) return;
+    if (!state || state.finished || state.paused || bossActive || introActive || isAnyBlockingModalOpen()) return;
 
     if (!state.started) {
       state.started = true;
+      updateGameActionButtons();
       startTimer();
     }
 
@@ -476,9 +574,327 @@
     updateHud();
     saveState();
 
+    // Sugerencia suave si acumula varios errores
+    if (!struggleHintShown && state.errors >= 3 && state.discoveredReal.length < TOTAL_REAL) {
+      struggleHintShown = true;
+      struggleBanner.classList.remove("hidden");
+    }
+
     // ¿Descubrió a todos los personajes reales?
     if (state.discoveredReal.length >= TOTAL_REAL) {
       finishGame();
+    }
+  }
+
+  function configureEndModal({ surrendered = false } = {}) {
+    const badge = $("win-badge");
+    const title = $("win-title");
+    const trickBox = $("win-trick-box");
+    if (surrendered) {
+      badge.textContent = "🏳️ PARTIDA TERMINADA";
+      title.textContent = `¡Buen intento, ${currentPlayer.name}!`;
+      trickBox.innerHTML =
+        `👀 <strong>¡Árbol revelado!</strong> Descubriste <strong>${state.discoveredReal.length} de ${TOTAL_REAL}</strong> personajes reales. ` +
+        `👶 El <strong>Bebé Travieso</strong> cambia una burbuja de lugar a mitad de partida. ¡Puedes pedir <strong>Desquite</strong> cuando quieras!`;
+    } else {
+      badge.textContent = "🎉 ¡LO LOGRASTE!";
+      title.textContent = "¡Descubriste a todos!";
+      trickBox.innerHTML =
+        `👶 <strong>¡Travesura revelada!</strong> El <strong>Bebé del gorro navideño</strong> se cambió de burbuja en secreto durante tu partida.`;
+    }
+  }
+
+  // ---------------- PAUSA Y REANUDACIÓN ----------------
+  function pauseGame({ fromResume = false } = {}) {
+    if (introActive || !state || !state.started || state.finished) return;
+    pauseTimer();
+    state.openSlot = null;
+    state.paused = true;
+    state.pausedAt = new Date().toISOString();
+    refreshBubbleVisuals();
+    saveState();
+
+    treeStage.classList.add("is-paused");
+    struggleBanner.classList.add("hidden");
+    helpModal.classList.add("hidden");
+
+    $("pause-title").textContent = fromResume
+      ? `¡Bienvenido de vuelta, ${currentPlayer.name}!`
+      : "Partida pausada";
+    $("pause-found").textContent = `${state.discoveredReal.length} / ${TOTAL_REAL}`;
+    $("pause-score").textContent = formatScore(state.score);
+    $("pause-time").textContent = formatTime(state.elapsedMs);
+
+    const statusEl = $("pause-save-status");
+    if (fromResume) {
+      statusEl.textContent = CFG.API_URL
+        ? "☁️ Tu progreso está sincronizado. Toca Reanudar cuando estés listo."
+        : "💾 Tu progreso está guardado en este navegador.";
+    } else if (CFG.API_URL) {
+      statusEl.textContent = "☁️ Guardando tu partida en la nube...";
+      syncProgressToCloud(state).then((ok) => {
+        statusEl.textContent = ok
+          ? "☁️ Guardada en la nube. Puedes cerrar y volver más tarde con tu link (incluso desde otro dispositivo)."
+          : "💾 Guardada en este navegador (sin conexión con la nube por ahora).";
+      });
+    } else {
+      statusEl.textContent = "💾 Guardada en este navegador.";
+    }
+
+    pauseModal.classList.remove("hidden");
+    updateGameActionButtons();
+  }
+
+  function resumeGame() {
+    if (!state || state.finished) return;
+    pauseModal.classList.add("hidden");
+    helpModal.classList.add("hidden");
+    treeStage.classList.remove("is-paused");
+    state.paused = false;
+    state.pausedAt = null;
+    saveState();
+    updateGameActionButtons();
+    if (!bossActive && !document.hidden) {
+      startTimer();
+    }
+  }
+
+  // ---------------- MINICHAT DE AYUDA IA Y FLUJO DE RENDIRSE ----------------
+  function renderChatLog({ typing = false } = {}) {
+    const log = $("help-chat-log");
+    log.innerHTML = "";
+    chatHistory.forEach((msg) => {
+      const div = document.createElement("div");
+      div.className = `chat-msg ${msg.role === "user" ? "is-user" : "is-bot"}`;
+      div.textContent = msg.content;
+      log.appendChild(div);
+    });
+    if (typing) {
+      const div = document.createElement("div");
+      div.className = "chat-msg is-bot is-typing";
+      div.textContent = "Pensando...";
+      log.appendChild(div);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function getInitialHelpGreeting(mode) {
+    const found = state ? state.discoveredReal.length : 0;
+    const errors = state ? state.errors : 0;
+    if (mode === "surrender") {
+      return `¡Ánimo, ${currentPlayer.name}! Ya encontraste ${found} de ${TOTAL_REAL} personajes reales. ¿Qué es lo que te está costando o qué no entiendes del juego? Si prefieres, puedes seguir, pedir Desquite o rendirte abajo.`;
+    }
+    if (mode === "struggle") {
+      return `¡Tranquilo, ${currentPlayer.name}! Llevas ${found} de ${TOTAL_REAL} reales y ${errors} repeticiones (eso es súper normal). ¿Quieres que te explique alguna regla o te dé un truco para memorizar mejor?`;
+    }
+    if (mode === "pause") {
+      return `Tu partida quedó en pausa y guardada. ¿Tienes alguna duda sobre las reglas, el puntaje o cómo seguir?`;
+    }
+    return `¡Hola, ${currentPlayer.name}! Soy el Duende Ayudante del Árbol de la Vida. Pregúntame lo que no entiendas o pídeme un consejo (no veo las posiciones, ¡pero conozco todos los trucos!).`;
+  }
+
+  function openHelpModal(mode = "help", { returnToPause = false } = {}) {
+    if (introActive || !currentPlayer) return;
+    helpMode = mode;
+    helpReturnToPause = returnToPause;
+
+    if (state && state.started && !state.finished) {
+      pauseTimer();
+      state.openSlot = null;
+      refreshBubbleVisuals();
+      treeStage.classList.add("is-paused");
+    }
+
+    struggleBanner.classList.add("hidden");
+    if (returnToPause) pauseModal.classList.add("hidden");
+
+    const titleEl = $("help-title");
+    const encBox = $("help-encourage-box");
+    const encText = $("help-encourage-text");
+    const surrenderZone = $("help-surrender-zone");
+    const confirmBox = $("surrender-confirm-box");
+    const step1Btn = $("btn-surrender-step1");
+
+    confirmBox.classList.add("hidden");
+    step1Btn.classList.remove("hidden");
+
+    const activeGame = Boolean(state && state.started && !state.finished);
+    surrenderZone.classList.toggle("hidden", !activeGame);
+
+    if (mode === "surrender" && activeGame) {
+      titleEl.textContent = "🎄 ¡No te rindas todavía!";
+      encText.innerHTML =
+        `Llevas <strong>${state.discoveredReal.length} de ${TOTAL_REAL}</strong> personajes reales y <strong>${formatScore(state.score)} pts</strong>. ` +
+        `¿Algo te confunde o te apetece un respiro? Prueba preguntarme abajo o elige una opción rápida:`;
+      encBox.classList.remove("hidden");
+    } else if (mode === "struggle" && activeGame) {
+      titleEl.textContent = "💡 ¿Necesitas una mano?";
+      encText.innerHTML =
+        `No pasa nada si repetiste algunas burbujas: ¡en este árbol hay una travesura escondida! Pregúntame abajo o retoma cuando quieras.`;
+      encBox.classList.remove("hidden");
+    } else {
+      titleEl.textContent = "💬 Duende Ayudante";
+      encBox.classList.add("hidden");
+    }
+
+    if (!chatHistory.length || mode === "surrender") {
+      const greeting = getInitialHelpGreeting(mode);
+      if (!chatHistory.length || chatHistory[chatHistory.length - 1].content !== greeting) {
+        chatHistory.push({ role: "assistant", content: greeting });
+      }
+    }
+
+    renderChatLog();
+    helpModal.classList.remove("hidden");
+    $("help-chat-input").focus();
+  }
+
+  function closeHelpModal() {
+    helpModal.classList.add("hidden");
+    if (helpReturnToPause || (state && state.paused)) {
+      if (state && state.started && !state.finished) {
+        pauseModal.classList.remove("hidden");
+        treeStage.classList.add("is-paused");
+      }
+      return;
+    }
+    treeStage.classList.remove("is-paused");
+    if (state && state.started && !state.finished && !bossActive && !document.hidden) {
+      startTimer();
+    }
+  }
+
+  function localHelpFallback(userText) {
+    const q = userText.toLowerCase();
+    if (q.includes("punto") || q.includes("resta") || q.includes("0.5") || q.includes("0,5") || q.includes("error")) {
+      return "Cada personaje real nuevo suma +1 punto. Si vuelves a abrir cualquiera que ya viste (real o colado), te resta -0.5. Tip: toca siempre la misma abierta si solo quieres cerrarla, eso no penaliza.";
+    }
+    if (q.includes("movi") || q.includes("cambio") || q.includes("bebe") || q.includes("bebé") || q.includes("trampa")) {
+      return "¡Buen ojo! Después de encontrar 4 personajes reales, el Bebé Travieso cambia de lugar una burbuja en secreto. No es tu imaginación: sigue avanzando por zonas para ubicarlos.";
+    }
+    if (q.includes("regla") || q.includes("entiendo") || q.includes("como") || q.includes("cómo")) {
+      return "Hay 12 burbujas: 10 reales (9 familiares + el Bebé Travieso) y 2 colados (Viejo Pascuero y Reno). Abre sin repetir para sumar +1; los colados no suman ni restan la primera vez, pero repetir cualquiera quita -0.5.";
+    }
+    if (q.includes("consejo") || q.includes("ganar") || q.includes("tip") || q.includes("truco")) {
+      return "Recorre el árbol en orden (de arriba hacia abajo y de izquierda a derecha) y repite mentalmente los nombres por fila. También puedes pausar (⏸️) un momento para despejarte.";
+    }
+    return `¡Ánimo, ${currentPlayer.name}! Recorre el árbol por zonas (arriba, centro y abajo) para no repetir burbujas. Si quieres, pausa con ⏸️ para retomar más tarde o pide Desquite (🔄) cuando quieras.`;
+  }
+
+  async function sendHelpMessage(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text || chatBusy || !currentPlayer) return;
+
+    chatBusy = true;
+    const sendBtn = $("help-chat-send");
+    const input = $("help-chat-input");
+    sendBtn.disabled = true;
+    input.value = "";
+
+    chatHistory.push({ role: "user", content: text });
+    renderChatLog({ typing: true });
+
+    let reply = "";
+    if (CFG.API_URL) {
+      const seenFakes = state
+        ? state.seenAll
+            .map((id) => CHAR_MAP[id])
+            .filter((c) => c && c.type === "fake")
+            .map((c) => c.name)
+        : [];
+      try {
+        const res = await fetch(`${CFG.API_URL.replace(/\/$/, "")}/api/help-chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug: currentPlayer.slug,
+            messages: chatHistory.slice(-8),
+            context: {
+              playerName: currentPlayer.name,
+              foundCount: state ? state.discoveredReal.length : 0,
+              totalReal: TOTAL_REAL,
+              score: state ? state.score : 0,
+              errors: state ? state.errors : 0,
+              elapsedSec: state ? Math.round(state.elapsedMs / 1000) : 0,
+              attempt: state ? state.attempt : 1,
+              seenFakes,
+              mode: helpMode
+            }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.reply) reply = String(data.reply).trim();
+        }
+      } catch {
+        // usar fallback local
+      }
+    }
+
+    if (!reply) {
+      reply = localHelpFallback(text);
+    }
+
+    chatHistory.push({ role: "assistant", content: reply });
+    chatBusy = false;
+    sendBtn.disabled = false;
+    renderChatLog();
+  }
+
+  async function surrenderGame() {
+    if (!state || state.finished || introActive) return;
+    pauseTimer();
+    clearIntroTimers();
+
+    helpModal.classList.add("hidden");
+    pauseModal.classList.add("hidden");
+    struggleBanner.classList.add("hidden");
+    treeStage.classList.remove("is-paused");
+
+    state.finished = true;
+    state.surrendered = true;
+    state.paused = false;
+    state.pausedAt = null;
+    state.openSlot = null;
+    saveState();
+    syncProgressToCloud(null);
+
+    revealAllBubbles();
+    updateGameActionButtons();
+    showToast("🏳️ Partida terminada. Mira dónde estaba cada personaje.", "fake");
+
+    configureEndModal({ surrendered: true });
+    $("win-score").textContent = formatScore(state.score);
+    $("win-time").textContent = formatTime(state.elapsedMs);
+    $("win-errors").textContent = String(state.errors);
+    $("win-save-status").textContent = "Guardando resultado en el ranking...";
+
+    setTimeout(() => {
+      if (state && state.finished) {
+        winModal.classList.remove("hidden");
+      }
+    }, 1200);
+
+    const ok = await submitScore({
+      slug: currentPlayer.slug,
+      name: currentPlayer.name,
+      score: state.score,
+      timeMs: Math.round(state.elapsedMs),
+      errors: state.errors,
+      attempts: state.attempt,
+      surrendered: true,
+      foundCount: state.discoveredReal.length
+    });
+
+    const rankData = await fetchRankingData({ asAdmin: false });
+    if (ok) {
+      $("win-save-status").textContent = rankData.locked
+        ? `🔒 Registrado como "Se rindió" (${rankData.playedCount} de ${rankData.totalPlayers} ya jugaron). Puedes pedir Desquite para completar el árbol.`
+        : "✅ Registrado en el ranking. ¡Puedes pedir Desquite cuando quieras para mejorar!";
+    } else {
+      $("win-save-status").textContent = rankData.locked
+        ? `🔒 Guardado localmente como "Se rindió" (${rankData.playedCount} de ${rankData.totalPlayers} ya jugaron).`
+        : "⚠️ Guardado en este navegador. Puedes pedir Desquite cuando quieras.";
     }
   }
 
@@ -494,13 +910,24 @@
 
   async function finishGame() {
     pauseTimer();
+    struggleBanner.classList.add("hidden");
+    pauseModal.classList.add("hidden");
+    helpModal.classList.add("hidden");
+    treeStage.classList.remove("is-paused");
+
     state.finished = true;
+    state.surrendered = false;
+    state.paused = false;
+    state.pausedAt = null;
     state.openSlot = null;
     saveState();
+    syncProgressToCloud(null);
+    updateGameActionButtons();
     sfxWin();
     revealAllBubbles();
     showToast("🎉 ¡Los descubriste a todos! Mira dónde estaba cada personaje.", "good");
 
+    configureEndModal({ surrendered: false });
     $("win-score").textContent = formatScore(state.score);
     $("win-time").textContent = formatTime(state.elapsedMs);
     $("win-errors").textContent = String(state.errors);
@@ -519,7 +946,9 @@
       score: state.score,
       timeMs: Math.round(state.elapsedMs),
       errors: state.errors,
-      attempts: state.attempt
+      attempts: state.attempt,
+      surrendered: false,
+      foundCount: state.discoveredReal.length
     });
 
     const rankData = await fetchRankingData({ asAdmin: false });
@@ -540,13 +969,22 @@
     pauseTimer();
     hideRevealedBubbles();
     winModal.classList.add("hidden");
+    pauseModal.classList.add("hidden");
+    helpModal.classList.add("hidden");
+    struggleBanner.classList.add("hidden");
+    treeStage.classList.remove("is-paused");
+    struggleHintShown = false;
+    chatHistory = [];
+
     const prevAssignment = state ? state.assignment : null;
     const nextAttempt = (state ? state.attempt : 0) + 1;
     state = createFreshState(prevAssignment, nextAttempt);
     state.started = true;
     saveState();
+    syncProgressToCloud(null);
     renderBubbles();
     updateHud();
+    updateGameActionButtons();
     startTimer();
     showToast("🔄 ¡Desquite iniciado! (Ojo: algo cambió de lugar...)", "fake");
   }
@@ -556,14 +994,23 @@
     pauseTimer();
     hideRevealedBubbles();
     winModal.classList.add("hidden");
+    pauseModal.classList.add("hidden");
+    helpModal.classList.add("hidden");
+    struggleBanner.classList.add("hidden");
+    treeStage.classList.remove("is-paused");
+    struggleHintShown = false;
+    chatHistory = [];
+
     const fixedAssignment = state.assignment.slice();
     const nextAttempt = (state.attempt || 1) + 1;
     state = createFreshState(null, nextAttempt);
     state.assignment = fixedAssignment;
     state.started = true;
     saveState();
+    syncProgressToCloud(null);
     renderBubbles();
     updateHud();
+    updateGameActionButtons();
     startTimer();
     showToast("🔁 ¡Juego reiniciado! Los personajes se mantienen fijos.", "good");
   }
@@ -629,7 +1076,7 @@
         bossOverlay.classList.add("hidden");
         bossOverlay.setAttribute("aria-hidden", "true");
         bossActive = false;
-        if (wasRunning && state && state.started && !state.finished) {
+        if (wasRunning && state && state.started && !state.finished && !state.paused && !isAnyBlockingModalOpen()) {
           startTimer();
         }
       } else {
@@ -644,12 +1091,19 @@
 
   function isBetterResult(next, prev) {
     if (!prev) return true;
+    const prevSurr = Boolean(prev.surrendered);
+    const nextSurr = Boolean(next.surrendered);
+    if (prevSurr && !nextSurr) return true;
+    if (!prevSurr && nextSurr) return false;
     if (next.score !== prev.score) return next.score > prev.score;
     return next.timeMs < prev.timeMs;
   }
 
   function sortRanking(list) {
     return list.slice().sort((a, b) => {
+      const aSurr = Boolean(a.surrendered);
+      const bSurr = Boolean(b.surrendered);
+      if (aSurr !== bSurr) return aSurr ? 1 : -1;
       if (b.score !== a.score) return b.score - a.score;
       return a.timeMs - b.timeMs;
     });
@@ -825,11 +1279,13 @@
     const rowsHtml = list
       .map((r, i) => {
         const isMe = currentPlayer && r.slug === currentPlayer.slug;
-        const pos = medals[i] || `${i + 1}.`;
+        const isSurr = Boolean(r.surrendered);
+        const pos = isSurr ? "🏳️" : medals[i] || `${i + 1}.`;
+        const tag = isSurr ? `<span class="surrender-tag">Se rindió</span>` : "";
         return `
           <tr class="${isMe ? "is-me" : ""}">
             <td class="rank-medal">${pos}</td>
-            <td>${escapeHtml(r.name)}</td>
+            <td>${escapeHtml(r.name)}${tag}</td>
             <td><strong>${formatScore(r.score)}</strong></td>
             <td>${formatTime(r.timeMs)}</td>
             <td>${r.errors ?? 0}</td>
@@ -1028,9 +1484,10 @@
     list.forEach((r) => {
       const row = document.createElement("div");
       row.className = "score-admin-row";
+      const surrTag = r.surrendered ? `<span class="surrender-tag">Se rindió</span>` : "";
       row.innerHTML = `
         <div class="invite-info">
-          <div class="invite-name">${escapeHtml(r.name)}</div>
+          <div class="invite-name">${escapeHtml(r.name)}${surrTag}</div>
           <div class="invite-url">${formatScore(r.score)} pts · ${formatTime(r.timeMs)} · ${r.errors ?? 0} err · ${r.attempts ?? 1} int.</div>
         </div>
         <button class="btn btn-danger btn-sm">Borrar</button>
@@ -1081,11 +1538,57 @@
       if (state && !state.finished) {
         if (!state.started) {
           runIntroSequence();
+        } else if (state.paused) {
+          pauseModal.classList.remove("hidden");
+          treeStage.classList.add("is-paused");
         } else {
           startTimer();
         }
       }
     });
+
+    $("btn-pause").addEventListener("click", () => pauseGame());
+    $("btn-pause-resume").addEventListener("click", resumeGame);
+    $("btn-pause-help").addEventListener("click", () => openHelpModal("pause", { returnToPause: true }));
+    $("btn-pause-rematch").addEventListener("click", () => {
+      if (confirm("¿Pedir desquite? Se mantienen las burbujas en su sitio... ¡salvo una que se cambiará de lugar!")) {
+        startRematch();
+      }
+    });
+    $("btn-pause-surrender").addEventListener("click", () => openHelpModal("surrender", { returnToPause: true }));
+
+    $("btn-help").addEventListener("click", () => openHelpModal("help", { returnToPause: Boolean(state && state.paused) }));
+    $("btn-help-close").addEventListener("click", closeHelpModal);
+    $("btn-help-continue").addEventListener("click", () => {
+      helpReturnToPause = false;
+      resumeGame();
+    });
+    $("btn-help-rematch").addEventListener("click", startRematch);
+
+    $("help-chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendHelpMessage($("help-chat-input").value);
+    });
+
+    document.querySelectorAll("#help-quick-chips .chip-btn").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        sendHelpMessage(chip.dataset.prompt || chip.textContent);
+      });
+    });
+
+    $("btn-surrender").addEventListener("click", () => openHelpModal("surrender", { returnToPause: false }));
+    $("btn-surrender-step1").addEventListener("click", () => {
+      $("btn-surrender-step1").classList.add("hidden");
+      $("surrender-confirm-box").classList.remove("hidden");
+    });
+    $("btn-surrender-cancel").addEventListener("click", () => {
+      $("surrender-confirm-box").classList.add("hidden");
+      $("btn-surrender-step1").classList.remove("hidden");
+    });
+    $("btn-surrender-confirm").addEventListener("click", surrenderGame);
+
+    $("btn-struggle-help").addEventListener("click", () => openHelpModal("struggle", { returnToPause: false }));
+    $("btn-struggle-close").addEventListener("click", () => struggleBanner.classList.add("hidden"));
 
     $("btn-rules").addEventListener("click", () => {
       if (introActive) return;
@@ -1170,17 +1673,29 @@
       });
     });
 
-    // Pausar cronómetro si el usuario cambia de pestaña / bloquea el celular
+    // Pausar cronómetro y respaldar en la nube si el usuario cambia de pestaña / bloquea el celular
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         pauseTimer();
-      } else if (state && state.started && !state.finished && !bossActive && !introActive && welcomeModal.classList.contains("hidden")) {
+        if (state && state.started && !state.finished && Date.now() - lastCloudSyncTs > 4000) {
+          syncProgressToCloud({ ...state, paused: true, pausedAt: new Date().toISOString() }, { keepalive: true });
+        }
+      } else if (state && state.started && !state.finished && !state.paused && !bossActive && !introActive && !isAnyBlockingModalOpen()) {
         startTimer();
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (state && state.started && !state.finished) {
+        pauseTimer();
+        if (Date.now() - lastCloudSyncTs > 4000) {
+          syncProgressToCloud({ ...state, paused: true, pausedAt: new Date().toISOString() }, { keepalive: true });
+        }
       }
     });
   }
 
-  function bootstrap() {
+  async function bootstrap() {
     initEvents();
 
     const params = new URLSearchParams(window.location.search);
@@ -1198,7 +1713,32 @@
     }
 
     currentPlayer = matched;
-    state = loadState(currentPlayer.slug);
+    const localState = loadState(currentPlayer.slug);
+    state = localState;
+
+    const cloudProgress = await fetchCloudProgress(currentPlayer.slug);
+    if (cloudProgress && Array.isArray(cloudProgress.assignment) && cloudProgress.assignment.length === CFG.BUBBLE_SLOTS.length) {
+      const cloudUpdated = Number(cloudProgress.updatedAt) || 0;
+      const localUpdated = Number(localState.updatedAt) || 0;
+      const shouldUseCloud =
+        !localState.finished &&
+        ((!localState.started && cloudProgress.started) || cloudUpdated > localUpdated);
+
+      if (shouldUseCloud) {
+        state = {
+          ...createFreshState(),
+          ...cloudProgress,
+          finished: false,
+          surrendered: false,
+          paused: true,
+          openSlot: null,
+          updatedAt: cloudUpdated || Date.now()
+        };
+        try {
+          localStorage.setItem(stateKey(currentPlayer.slug), JSON.stringify(state));
+        } catch {}
+      }
+    }
 
     gateScreen.classList.add("hidden");
     appEl.classList.remove("hidden");
@@ -1206,19 +1746,23 @@
     renderBubbles();
     updateHud();
     syncAdminOnlyControls();
+    updateGameActionButtons();
 
     if (state.finished) {
       revealAllBubbles();
+      configureEndModal({ surrendered: Boolean(state.surrendered) });
       $("win-score").textContent = formatScore(state.score);
       $("win-time").textContent = formatTime(state.elapsedMs);
       $("win-errors").textContent = String(state.errors);
-      $("win-save-status").textContent = "Partida completada. Puedes ver el ranking o pedir desquite.";
+      $("win-save-status").textContent = state.surrendered
+        ? "Partida terminada (Se rindió). Puedes ver el ranking o pedir desquite."
+        : "Partida completada. Puedes ver el ranking o pedir desquite.";
       winModal.classList.remove("hidden");
     } else if (!state.started) {
       welcomeTitle.textContent = `¡Hola, ${currentPlayer.name}!`;
       welcomeModal.classList.remove("hidden");
     } else {
-      startTimer();
+      pauseGame({ fromResume: true });
     }
   }
 

@@ -1,6 +1,10 @@
 # Árbol de la Vida · Navidad 2026
 
 ## Último Realizado
+- **2026-12-20 (Pausa sincronizada en nube + Rendirse + Minichat IA de Cloudflare):**
+  - **Pausa y reanudación (`⏸️`):** el jugador puede pausar en cualquier momento (oculta el árbol con blur y detiene el reloj) y guarda el estado tanto en `localStorage` como en Cloudflare KV (`/api/progress`) para retomar más tarde incluso desde otro dispositivo. También respalda silenciosamente al cerrar/ocultar la pestaña.
+  - **Rendirse (`🏳️`):** antes de rendirse, el juego motiva a seguir o pedir Desquite y abre el chat de ayuda. Al confirmar rendición, revela todas las caras del árbol y registra al jugador como `Se rindió` al final del ranking (cuenta para desbloquear el `9/9`; un Desquite completado sobrescribe ese registro y rendirse nunca pisa una victoria previa).
+  - **Minichat con Cloudflare Workers AI (`💬`):** nuevo binding `[ai]` en `worker/wrangler.toml` y endpoint `POST /api/help-chat` usando `@cf/meta/llama-3.1-8b-instruct-fast` (con fallback a `@cf/meta/llama-3.2-3b-instruct` y fallback offline en frontend). Responde dudas de reglas, puntos y estrategia sin recibir jamás las posiciones del tablero. Incluye sugerencia suave no intrusiva al acumular 3 errores.
 - **2026-12-17 (Invitados reales de la familia + Worker actualizado a 9):**
   - Configurados los 9 enlaces personales con los nombres de la familia (`emi`, `alex`, `pipe`, `vivi`, `vicky`, `lo`, `xime`, `mandi`, `en`) en `config.js`.
   - Actualizado `TOTAL_PLAYERS = "9"` en `worker/wrangler.toml` y redesplegado el Cloudflare Worker para que el ranking secreto se revele automáticamente cuando los 9 hayan jugado.

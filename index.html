@@ -51,6 +51,8 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-pause" class="icon-btn" title="Pausar y guardar para retomar más tarde">⏸️</button>
+        <button id="btn-help" class="icon-btn" title="¿Necesitas ayuda? Chat asistente">💬</button>
         <button id="btn-ranking" class="icon-btn" title="Ver Ranking">🏆</button>
         <button id="btn-rules" class="icon-btn" title="Reglas del juego">❓</button>
         <button id="btn-sound" class="icon-btn" title="Activar/Silenciar sonido">🔊</button>
@@ -79,6 +81,20 @@
         <div id="bubbles-layer" class="bubbles-layer"></div>
       </div>
     </main>
+
+    <!-- Banner suave de ayuda tras varios errores -->
+    <div id="struggle-banner" class="struggle-banner hidden" role="status">
+      <span>🤔 ¿Se puso difícil? Puedo ayudarte o explicar las reglas.</span>
+      <div class="struggle-actions">
+        <button id="btn-struggle-help" class="btn btn-primary btn-sm">💬 Pedir ayuda</button>
+        <button id="btn-struggle-close" class="close-btn" aria-label="Cerrar aviso">✕</button>
+      </div>
+    </div>
+
+    <!-- Botón de rendirse (inferior izquierdo) -->
+    <button id="btn-surrender" class="surrender-btn hidden" title="Rendirse o pedir ayuda">
+      🏳️ Rendirse
+    </button>
 
     <!-- Botón de pánico "Si viene el jefe" -->
     <button id="btn-boss" class="boss-btn" title="Camufla la pantalla como Excel por 5 segundos">
@@ -126,6 +142,10 @@
           <span class="rule-ico">🏆</span>
           <span>Gana quien logre <strong>más puntos</strong> en el <strong>menor tiempo</strong>. El ranking se mantiene en <strong>secreto</strong> hasta que todos hayan jugado. Puedes pedir <strong>desquite</strong> después (las burbujas se quedan donde estaban, ¡salvo una!).</span>
         </li>
+        <li>
+          <span class="rule-ico">⏸️</span>
+          <span>Puedes tocar <strong>Pausa</strong> en cualquier momento para guardar y retomar más tarde (incluso desde otro dispositivo), o usar <strong>💬</strong> si tienes dudas.</span>
+        </li>
       </ul>
 
       <div class="modal-footer">
@@ -134,14 +154,101 @@
     </div>
   </div>
 
+  <!-- MODAL DE PAUSA -->
+  <div id="pause-modal" class="modal-backdrop hidden">
+    <div class="modal-card pause-card">
+      <div class="modal-badge">⏸️ PARTIDA EN PAUSA</div>
+      <h2 id="pause-title">Partida pausada</h2>
+      <p class="welcome-intro">El árbol quedó cubierto y tu cronómetro está detenido.</p>
+
+      <div class="win-stats">
+        <div class="win-stat">
+          <span class="ws-label">Descubiertos</span>
+          <span class="ws-value" id="pause-found">0 / 10</span>
+        </div>
+        <div class="win-stat">
+          <span class="ws-label">Puntos</span>
+          <span class="ws-value" id="pause-score">0</span>
+        </div>
+        <div class="win-stat">
+          <span class="ws-label">Tiempo</span>
+          <span class="ws-value" id="pause-time">00:00.0</span>
+        </div>
+      </div>
+
+      <p id="pause-save-status" class="save-status">💾 Guardada en este navegador.</p>
+
+      <div class="pause-actions">
+        <button id="btn-pause-resume" class="btn btn-primary btn-lg">▶️ Reanudar partida</button>
+        <div class="pause-secondary-row">
+          <button id="btn-pause-help" class="btn btn-secondary">💬 Pedir ayuda</button>
+          <button id="btn-pause-rematch" class="btn btn-secondary">🔄 Desquite</button>
+        </div>
+        <button id="btn-pause-surrender" class="btn btn-danger">🏳️ Rendirse</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL UNIFICADO DE AYUDA IA Y RENDIRSE -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card help-card">
+      <div class="modal-header">
+        <h2 id="help-title">💬 Duende Ayudante</h2>
+        <button id="btn-help-close" class="close-btn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="help-encourage-box" class="help-encourage-box hidden">
+        <p id="help-encourage-text"></p>
+        <div class="help-encourage-actions">
+          <button id="btn-help-continue" class="btn btn-primary btn-sm">▶️ Seguir jugando</button>
+          <button id="btn-help-rematch" class="btn btn-secondary btn-sm">🔄 Reintentar (Desquite)</button>
+        </div>
+      </div>
+
+      <div id="help-quick-chips" class="help-chips">
+        <button type="button" class="chip-btn" data-prompt="No entiendo las reglas">No entiendo las reglas</button>
+        <button type="button" class="chip-btn" data-prompt="¿Por qué me restan puntos?">¿Por qué me restan puntos?</button>
+        <button type="button" class="chip-btn" data-prompt="Siento que algo cambió de lugar">Siento que algo cambió de lugar</button>
+        <button type="button" class="chip-btn" data-prompt="Dame un consejo para ganar">Dame un consejo para ganar</button>
+      </div>
+
+      <div id="help-chat-log" class="chat-log" aria-live="polite"></div>
+
+      <form id="help-chat-form" class="chat-form">
+        <input
+          type="text"
+          id="help-chat-input"
+          maxlength="300"
+          placeholder="Cuéntame qué no entiendes o pide un consejo..."
+          autocomplete="off"
+        />
+        <button type="submit" id="help-chat-send" class="btn btn-primary btn-sm">Enviar</button>
+      </form>
+
+      <div id="help-surrender-zone" class="surrender-zone hidden">
+        <button type="button" id="btn-surrender-step1" class="btn btn-danger btn-sm">🏳️ Quiero rendirme</button>
+        <div id="surrender-confirm-box" class="surrender-confirm-box hidden">
+          <p>
+            Se revelarán todas las caras del árbol y quedarás registrado como <strong>"Se rindió"</strong> al final del ranking
+            (podrás pedir <strong>Desquite</strong> después para mejorar tu resultado).
+          </p>
+          <div class="surrender-confirm-actions">
+            <button type="button" id="btn-surrender-cancel" class="btn btn-secondary btn-sm">Seguir intentando</button>
+            <button type="button" id="btn-surrender-confirm" class="btn btn-danger btn-sm">Sí, me rindo ahora</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DE VICTORIA -->
   <div id="win-modal" class="modal-backdrop hidden">
     <div class="modal-card win-card">
       <div class="win-top-bar">
-        <div class="modal-badge">🎉 ¡LO LOGRASTE!</div>
+        <div id="win-badge" class="modal-badge">🎉 ¡LO LOGRASTE!</div>
         <button class="close-btn" data-close="win-modal" aria-label="Ver árbol completo">✕</button>
       </div>
-      <h2>¡Descubriste a todos!</h2>
+      <h2 id="win-title">¡Descubriste a todos!</h2>
       <div class="win-stats">
         <div class="win-stat">
           <span class="ws-label">Puntaje final</span>

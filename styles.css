@@ -198,6 +198,15 @@ html, body {
   transform: scale(0.92);
 }
 
+.icon-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.icon-btn:disabled:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
 /* ---------------- STAGE DEL ÁRBOL ---------------- */
 .stage-wrapper {
   width: 100%;
@@ -227,12 +236,20 @@ html, body {
   object-fit: cover;
   display: block;
   pointer-events: none;
+  transition: filter 0.25s ease;
 }
 
 .bubbles-layer {
   position: absolute;
   inset: 0;
   perspective: 900px;
+  transition: filter 0.25s ease;
+}
+
+.tree-stage.is-paused .tree-bg,
+.tree-stage.is-paused .bubbles-layer {
+  filter: blur(16px) brightness(0.45);
+  pointer-events: none;
 }
 
 .bubbles-layer.is-intro {
@@ -534,6 +551,254 @@ html, body {
 
 .boss-btn:active {
   transform: scale(0.95);
+}
+
+/* ---------------- BOTÓN "RENDIRSE" ---------------- */
+.surrender-btn {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 35;
+  background: rgba(94, 29, 34, 0.85);
+  color: #ffd3d1;
+  border: 1px solid rgba(242, 95, 92, 0.45);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.surrender-btn:hover {
+  background: rgba(168, 46, 48, 0.92);
+  color: #fff;
+}
+
+.surrender-btn:active {
+  transform: scale(0.95);
+}
+
+/* ---------------- BANNER SUAVE POR ERRORES ---------------- */
+.struggle-banner {
+  position: fixed;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  width: min(94vw, 460px);
+  background: rgba(27, 24, 41, 0.96);
+  border: 1px solid rgba(246, 196, 83, 0.55);
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  animation: introBannerPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.struggle-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ---------------- MODAL DE PAUSA ---------------- */
+.pause-card {
+  text-align: center;
+}
+
+.pause-card h2 {
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.5rem;
+  margin-bottom: 6px;
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pause-secondary-row {
+  display: flex;
+  gap: 10px;
+}
+
+.pause-secondary-row .btn {
+  flex: 1;
+}
+
+/* ---------------- MODAL AYUDA IA Y RENDIRSE ---------------- */
+.help-card {
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.help-encourage-box {
+  background: rgba(246, 196, 83, 0.11);
+  border: 1px solid rgba(246, 196, 83, 0.42);
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.help-encourage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.help-encourage-actions .btn {
+  flex: 1;
+  min-width: 140px;
+}
+
+.help-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f0ecf7;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-family: "Nunito", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.chip-btn:hover {
+  background: rgba(246, 196, 83, 0.18);
+  border-color: rgba(246, 196, 83, 0.55);
+  color: var(--gold);
+}
+
+.chat-log {
+  min-height: 150px;
+  max-height: 32dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(10, 8, 18, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.chat-msg {
+  max-width: 86%;
+  padding: 8px 11px;
+  border-radius: 14px;
+  font-size: 0.87rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.chat-msg.is-bot {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f6f3fc;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-msg.is-user {
+  align-self: flex-end;
+  background: rgba(246, 196, 83, 0.22);
+  border: 1px solid rgba(246, 196, 83, 0.48);
+  color: #fff8e2;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-msg.is-typing {
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #fff;
+  font-family: "Nunito", sans-serif;
+  font-size: 0.88rem;
+}
+
+.chat-form input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.surrender-zone {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.surrender-confirm-box {
+  background: rgba(242, 95, 92, 0.11);
+  border: 1px dashed rgba(242, 95, 92, 0.55);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: #ffe2e1;
+}
+
+.surrender-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.surrender-confirm-actions .btn {
+  flex: 1;
+  min-width: 130px;
+}
+
+.surrender-tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(242, 95, 92, 0.22);
+  border: 1px solid rgba(242, 95, 92, 0.48);
+  color: #ffb0ae;
+  vertical-align: middle;
 }
 
 /* ---------------- BOTONES GENERALES ---------------- */
@@ -1319,9 +1584,29 @@ html, body {
     font-size: 0.66rem;
     bottom: -20px;
   }
-  .boss-btn {
+  .hud-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .icon-btn {
+    width: 33px;
+    height: 33px;
+    font-size: 0.92rem;
+  }
+  .boss-btn,
+  .surrender-btn {
     font-size: 0.76rem;
     padding: 7px 11px;
+  }
+  .struggle-banner {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+    bottom: 56px;
+  }
+  .struggle-actions {
+    justify-content: center;
   }
   .excel-status-right span:not(#boss-countdown) {
     display: none;

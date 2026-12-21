@@ -16,3 +16,6 @@ ADMIN_PASS = "lolo"
 # Cantidad total de jugadores que deben terminar para revelar el ranking automáticamente
 # (debe coincidir con la cantidad de INVITED_PLAYERS en config.js)
 TOTAL_PLAYERS = "9"
+
+[ai]
+binding = "AI"
